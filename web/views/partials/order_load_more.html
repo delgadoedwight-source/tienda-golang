@@ -1,0 +1,11 @@
+<div id="order-load-more" class="mt-4 flex flex-col items-center gap-2">
+  {{if .HasMore}}
+  <button type="button" data-on:click="@get('/ui/orders/more')"
+          class="rounded-xl border border-sky-400/30 bg-sky-400/10 px-5 py-2.5 text-sm font-semibold text-sky-300 transition hover:bg-sky-400/20 focus:outline-none focus:ring-2 focus:ring-sky-400/40">
+    Cargar más órdenes
+  </button>
+  <p class="text-xs uppercase tracking-wide text-slate-500">Mostrando {{.Shown}} de {{.Total}}</p>
+  {{else}}
+  <p class="text-xs uppercase tracking-wide text-slate-500">Mostrando las {{.Total}} órdenes</p>
+  {{end}}
+</div>

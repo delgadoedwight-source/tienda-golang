@@ -1,0 +1,824 @@
+{
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "schemes": [
+    "http",
+    "https"
+  ],
+  "swagger": "2.0",
+  "info": {
+    "description": "API REST de e-commerce con Clean Architecture (Go + Fiber v3 + GORM).",
+    "title": "E-Commerce API.",
+    "contact": {
+      "name": "API Support",
+      "email": "support@example.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    "version": "1.0.0"
+  },
+  "host": "localhost:3000",
+  "basePath": "/",
+  "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Autentica un usuario y retorna un token JWT.",
+        "operationId": "loginUser",
+        "parameters": [
+          {
+            "description": "Credenciales de acceso",
+            "name": "Body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "required": [
+                "email",
+                "password"
+              ],
+              "properties": {
+                "email": {
+                  "description": "Correo electrónico\nformat: email",
+                  "type": "string",
+                  "x-go-name": "Email"
+                },
+                "password": {
+                  "description": "Contraseña",
+                  "type": "string",
+                  "x-go-name": "Password"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/loginResponse"
+          },
+          "400": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "401": {
+            "$ref": "#/responses/errorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Crea una nueva cuenta de usuario.",
+        "operationId": "registerUser",
+        "parameters": [
+          {
+            "description": "Datos de registro del usuario",
+            "name": "Body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "required": [
+                "name",
+                "email",
+                "password"
+              ],
+              "properties": {
+                "email": {
+                  "description": "Correo electrónico\nformat: email",
+                  "type": "string",
+                  "x-go-name": "Email"
+                },
+                "name": {
+                  "description": "Nombre completo",
+                  "type": "string",
+                  "x-go-name": "Name"
+                },
+                "password": {
+                  "description": "Contraseña (mínimo 6 caracteres)",
+                  "type": "string",
+                  "minLength": 6,
+                  "x-go-name": "Password"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/userResponse"
+          },
+          "400": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "409": {
+            "$ref": "#/responses/errorResponse"
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Lista todas las órdenes del usuario autenticado.",
+        "operationId": "listOrders",
+        "responses": {
+          "200": {
+            "$ref": "#/responses/orderListResponse"
+          },
+          "401": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Crea una nueva orden de compra para el usuario autenticado.",
+        "operationId": "createOrder",
+        "parameters": [
+          {
+            "description": "Productos de la orden",
+            "name": "Body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "required": [
+                "items"
+              ],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "product_id",
+                      "quantity"
+                    ],
+                    "properties": {
+                      "product_id": {
+                        "description": "ID del producto",
+                        "type": "integer",
+                        "format": "uint64",
+                        "x-go-name": "ProductID"
+                      },
+                      "quantity": {
+                        "description": "Cantidad",
+                        "type": "integer",
+                        "format": "int64",
+                        "x-go-name": "Quantity"
+                      }
+                    }
+                  },
+                  "x-go-name": "Items"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/orderResponse"
+          },
+          "400": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "401": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Obtiene una orden por su ID (solo el dueño o admin).",
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID",
+            "description": "ID de la orden",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/orderResponse"
+          },
+          "403": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "404": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/orders/{id}/status": {
+      "patch": {
+        "tags": [
+          "orders"
+        ],
+        "summary": "Actualiza el estado de una orden (solo admin).",
+        "operationId": "updateOrderStatus",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID",
+            "description": "ID de la orden",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "description": "Nuevo estado",
+            "name": "Body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "paid",
+                    "shipped",
+                    "delivered",
+                    "cancelled"
+                  ],
+                  "x-go-name": "Status"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/orderResponse"
+          },
+          "400": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "404": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Lista productos con paginación y filtro por categoría.",
+        "operationId": "listProducts",
+        "parameters": [
+          {
+            "type": "string",
+            "x-go-name": "Category",
+            "description": "Filtrar por categoría",
+            "name": "category",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "x-go-name": "Page",
+            "description": "Número de página (default 1)",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "x-go-name": "Limit",
+            "description": "Tamaño de página (default 10, máx 100)",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/productListResponse"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Crea un nuevo producto (solo admin).",
+        "operationId": "createProduct",
+        "parameters": [
+          {
+            "description": "Datos del producto",
+            "name": "Body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "required": [
+                "name",
+                "price",
+                "stock",
+                "category"
+              ],
+              "properties": {
+                "category": {
+                  "description": "Categoría",
+                  "type": "string",
+                  "x-go-name": "Category"
+                },
+                "description": {
+                  "description": "Descripción del producto",
+                  "type": "string",
+                  "x-go-name": "Description"
+                },
+                "name": {
+                  "description": "Nombre del producto",
+                  "type": "string",
+                  "x-go-name": "Name"
+                },
+                "price": {
+                  "description": "Precio unitario",
+                  "type": "number",
+                  "format": "double",
+                  "x-go-name": "Price"
+                },
+                "stock": {
+                  "description": "Stock disponible",
+                  "type": "integer",
+                  "format": "int64",
+                  "x-go-name": "Stock"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "$ref": "#/responses/productResponse"
+          },
+          "400": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "401": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "403": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/products/{id}": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Obtiene un producto por su ID.",
+        "operationId": "getProduct",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID",
+            "description": "ID del producto",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/productResponse"
+          },
+          "404": {
+            "$ref": "#/responses/errorResponse"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Actualiza un producto existente (solo admin).",
+        "operationId": "updateProduct",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID",
+            "description": "ID del producto",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "description": "Datos del producto",
+            "name": "Body",
+            "in": "body",
+            "schema": {
+              "type": "object",
+              "required": [
+                "name",
+                "price",
+                "stock",
+                "category"
+              ],
+              "properties": {
+                "category": {
+                  "description": "Categoría",
+                  "type": "string",
+                  "x-go-name": "Category"
+                },
+                "description": {
+                  "description": "Descripción del producto",
+                  "type": "string",
+                  "x-go-name": "Description"
+                },
+                "name": {
+                  "description": "Nombre del producto",
+                  "type": "string",
+                  "x-go-name": "Name"
+                },
+                "price": {
+                  "description": "Precio unitario",
+                  "type": "number",
+                  "format": "double",
+                  "x-go-name": "Price"
+                },
+                "stock": {
+                  "description": "Stock disponible",
+                  "type": "integer",
+                  "format": "int64",
+                  "x-go-name": "Stock"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/responses/productResponse"
+          },
+          "400": {
+            "$ref": "#/responses/errorResponse"
+          },
+          "404": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "products"
+        ],
+        "summary": "Elimina un producto por su ID (solo admin).",
+        "operationId": "deleteProduct",
+        "parameters": [
+          {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID",
+            "description": "ID del producto",
+            "name": "id",
+            "in": "path",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/responses/noContent"
+          },
+          "404": {
+            "$ref": "#/responses/errorResponse"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "responses": {
+    "errorResponse": {
+      "description": "",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "x-go-name": "Error"
+          },
+          "message": {
+            "type": "string",
+            "x-go-name": "Message"
+          }
+        }
+      }
+    },
+    "loginResponse": {
+      "description": "",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "x-go-name": "Token"
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string",
+                "x-go-name": "Email"
+              },
+              "id": {
+                "type": "integer",
+                "format": "uint64",
+                "x-go-name": "ID"
+              },
+              "name": {
+                "type": "string",
+                "x-go-name": "Name"
+              },
+              "role": {
+                "type": "string",
+                "x-go-name": "Role"
+              }
+            },
+            "x-go-name": "User"
+          }
+        }
+      }
+    },
+    "noContent": {
+      "description": ""
+    },
+    "orderListResponse": {
+      "description": "",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "uint64",
+              "x-go-name": "ID"
+            },
+            "status": {
+              "type": "string",
+              "x-go-name": "Status"
+            },
+            "total": {
+              "type": "number",
+              "format": "double",
+              "x-go-name": "Total"
+            },
+            "user_id": {
+              "type": "integer",
+              "format": "uint64",
+              "x-go-name": "UserID"
+            }
+          }
+        }
+      }
+    },
+    "orderResponse": {
+      "description": "",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "x-go-name": "Name"
+                },
+                "product_id": {
+                  "type": "integer",
+                  "format": "uint64",
+                  "x-go-name": "ProductID"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "format": "int64",
+                  "x-go-name": "Quantity"
+                },
+                "unit_price": {
+                  "type": "number",
+                  "format": "double",
+                  "x-go-name": "UnitPrice"
+                }
+              }
+            },
+            "x-go-name": "Items"
+          },
+          "status": {
+            "type": "string",
+            "x-go-name": "Status"
+          },
+          "total": {
+            "type": "number",
+            "format": "double",
+            "x-go-name": "Total"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "UserID"
+          }
+        }
+      }
+    },
+    "productListResponse": {
+      "description": "",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "x-go-name": "Category"
+                },
+                "description": {
+                  "type": "string",
+                  "x-go-name": "Description"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "uint64",
+                  "x-go-name": "ID"
+                },
+                "name": {
+                  "type": "string",
+                  "x-go-name": "Name"
+                },
+                "price": {
+                  "type": "number",
+                  "format": "double",
+                  "x-go-name": "Price"
+                },
+                "stock": {
+                  "type": "integer",
+                  "format": "int64",
+                  "x-go-name": "Stock"
+                }
+              }
+            },
+            "x-go-name": "Data"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64",
+            "x-go-name": "Limit"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64",
+            "x-go-name": "Page"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "x-go-name": "Total"
+          }
+        }
+      }
+    },
+    "productResponse": {
+      "description": "",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "x-go-name": "Category"
+          },
+          "description": {
+            "type": "string",
+            "x-go-name": "Description"
+          },
+          "id": {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID"
+          },
+          "name": {
+            "type": "string",
+            "x-go-name": "Name"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "x-go-name": "Price"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int64",
+            "x-go-name": "Stock"
+          }
+        }
+      }
+    },
+    "userResponse": {
+      "description": "",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "x-go-name": "Email"
+          },
+          "id": {
+            "type": "integer",
+            "format": "uint64",
+            "x-go-name": "ID"
+          },
+          "name": {
+            "type": "string",
+            "x-go-name": "Name"
+          },
+          "role": {
+            "type": "string",
+            "x-go-name": "Role"
+          }
+        }
+      }
+    }
+  },
+  "securityDefinitions": {
+    "BearerAuth": {
+      "description": "Ingresa \"Bearer \u003ctoken\u003e\" obtenido en /auth/login",
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header"
+    }
+  }
+}

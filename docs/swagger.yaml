@@ -1,0 +1,578 @@
+basePath: /
+consumes:
+    - application/json
+host: localhost:3000
+info:
+    contact:
+        email: support@example.com
+        name: API Support
+    description: API REST de e-commerce con Clean Architecture (Go + Fiber v3 + GORM).
+    license:
+        name: MIT
+        url: https://opensource.org/licenses/MIT
+    title: E-Commerce API.
+    version: 1.0.0
+paths:
+    /api/v1/auth/login:
+        post:
+            operationId: loginUser
+            parameters:
+                - description: Credenciales de acceso
+                  in: body
+                  name: Body
+                  schema:
+                    properties:
+                        email:
+                            description: |-
+                                Correo electrónico
+                                format: email
+                            type: string
+                            x-go-name: Email
+                        password:
+                            description: Contraseña
+                            type: string
+                            x-go-name: Password
+                    required:
+                        - email
+                        - password
+                    type: object
+            responses:
+                "200":
+                    $ref: '#/responses/loginResponse'
+                "400":
+                    $ref: '#/responses/errorResponse'
+                "401":
+                    $ref: '#/responses/errorResponse'
+            summary: Autentica un usuario y retorna un token JWT.
+            tags:
+                - auth
+    /api/v1/auth/register:
+        post:
+            operationId: registerUser
+            parameters:
+                - description: Datos de registro del usuario
+                  in: body
+                  name: Body
+                  schema:
+                    properties:
+                        email:
+                            description: |-
+                                Correo electrónico
+                                format: email
+                            type: string
+                            x-go-name: Email
+                        name:
+                            description: Nombre completo
+                            type: string
+                            x-go-name: Name
+                        password:
+                            description: Contraseña (mínimo 6 caracteres)
+                            minLength: 6
+                            type: string
+                            x-go-name: Password
+                    required:
+                        - name
+                        - email
+                        - password
+                    type: object
+            responses:
+                "201":
+                    $ref: '#/responses/userResponse'
+                "400":
+                    $ref: '#/responses/errorResponse'
+                "409":
+                    $ref: '#/responses/errorResponse'
+            summary: Crea una nueva cuenta de usuario.
+            tags:
+                - auth
+    /api/v1/orders:
+        get:
+            operationId: listOrders
+            responses:
+                "200":
+                    $ref: '#/responses/orderListResponse'
+                "401":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Lista todas las órdenes del usuario autenticado.
+            tags:
+                - orders
+        post:
+            operationId: createOrder
+            parameters:
+                - description: Productos de la orden
+                  in: body
+                  name: Body
+                  schema:
+                    properties:
+                        items:
+                            items:
+                                properties:
+                                    product_id:
+                                        description: ID del producto
+                                        format: uint64
+                                        type: integer
+                                        x-go-name: ProductID
+                                    quantity:
+                                        description: Cantidad
+                                        format: int64
+                                        type: integer
+                                        x-go-name: Quantity
+                                required:
+                                    - product_id
+                                    - quantity
+                                type: object
+                            type: array
+                            x-go-name: Items
+                    required:
+                        - items
+                    type: object
+            responses:
+                "201":
+                    $ref: '#/responses/orderResponse'
+                "400":
+                    $ref: '#/responses/errorResponse'
+                "401":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Crea una nueva orden de compra para el usuario autenticado.
+            tags:
+                - orders
+    /api/v1/orders/{id}:
+        get:
+            operationId: getOrder
+            parameters:
+                - description: ID de la orden
+                  format: uint64
+                  in: path
+                  name: id
+                  required: true
+                  type: integer
+                  x-go-name: ID
+            responses:
+                "200":
+                    $ref: '#/responses/orderResponse'
+                "403":
+                    $ref: '#/responses/errorResponse'
+                "404":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Obtiene una orden por su ID (solo el dueño o admin).
+            tags:
+                - orders
+    /api/v1/orders/{id}/status:
+        patch:
+            operationId: updateOrderStatus
+            parameters:
+                - description: ID de la orden
+                  format: uint64
+                  in: path
+                  name: id
+                  required: true
+                  type: integer
+                  x-go-name: ID
+                - description: Nuevo estado
+                  in: body
+                  name: Body
+                  schema:
+                    properties:
+                        status:
+                            enum:
+                                - pending
+                                - paid
+                                - shipped
+                                - delivered
+                                - cancelled
+                            type: string
+                            x-go-name: Status
+                    required:
+                        - status
+                    type: object
+            responses:
+                "200":
+                    $ref: '#/responses/orderResponse'
+                "400":
+                    $ref: '#/responses/errorResponse'
+                "404":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Actualiza el estado de una orden (solo admin).
+            tags:
+                - orders
+    /api/v1/products:
+        get:
+            operationId: listProducts
+            parameters:
+                - description: Filtrar por categoría
+                  in: query
+                  name: category
+                  type: string
+                  x-go-name: Category
+                - description: Número de página (default 1)
+                  format: int64
+                  in: query
+                  name: page
+                  type: integer
+                  x-go-name: Page
+                - description: Tamaño de página (default 10, máx 100)
+                  format: int64
+                  in: query
+                  name: limit
+                  type: integer
+                  x-go-name: Limit
+            responses:
+                "200":
+                    $ref: '#/responses/productListResponse'
+            summary: Lista productos con paginación y filtro por categoría.
+            tags:
+                - products
+        post:
+            operationId: createProduct
+            parameters:
+                - description: Datos del producto
+                  in: body
+                  name: Body
+                  schema:
+                    properties:
+                        category:
+                            description: Categoría
+                            type: string
+                            x-go-name: Category
+                        description:
+                            description: Descripción del producto
+                            type: string
+                            x-go-name: Description
+                        name:
+                            description: Nombre del producto
+                            type: string
+                            x-go-name: Name
+                        price:
+                            description: Precio unitario
+                            format: double
+                            type: number
+                            x-go-name: Price
+                        stock:
+                            description: Stock disponible
+                            format: int64
+                            type: integer
+                            x-go-name: Stock
+                    required:
+                        - name
+                        - price
+                        - stock
+                        - category
+                    type: object
+            responses:
+                "201":
+                    $ref: '#/responses/productResponse'
+                "400":
+                    $ref: '#/responses/errorResponse'
+                "401":
+                    $ref: '#/responses/errorResponse'
+                "403":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Crea un nuevo producto (solo admin).
+            tags:
+                - products
+    /api/v1/products/{id}:
+        delete:
+            operationId: deleteProduct
+            parameters:
+                - description: ID del producto
+                  format: uint64
+                  in: path
+                  name: id
+                  required: true
+                  type: integer
+                  x-go-name: ID
+            responses:
+                "204":
+                    $ref: '#/responses/noContent'
+                "404":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Elimina un producto por su ID (solo admin).
+            tags:
+                - products
+        get:
+            operationId: getProduct
+            parameters:
+                - description: ID del producto
+                  format: uint64
+                  in: path
+                  name: id
+                  required: true
+                  type: integer
+                  x-go-name: ID
+            responses:
+                "200":
+                    $ref: '#/responses/productResponse'
+                "404":
+                    $ref: '#/responses/errorResponse'
+            summary: Obtiene un producto por su ID.
+            tags:
+                - products
+        put:
+            operationId: updateProduct
+            parameters:
+                - description: ID del producto
+                  format: uint64
+                  in: path
+                  name: id
+                  required: true
+                  type: integer
+                  x-go-name: ID
+                - description: Datos del producto
+                  in: body
+                  name: Body
+                  schema:
+                    properties:
+                        category:
+                            description: Categoría
+                            type: string
+                            x-go-name: Category
+                        description:
+                            description: Descripción del producto
+                            type: string
+                            x-go-name: Description
+                        name:
+                            description: Nombre del producto
+                            type: string
+                            x-go-name: Name
+                        price:
+                            description: Precio unitario
+                            format: double
+                            type: number
+                            x-go-name: Price
+                        stock:
+                            description: Stock disponible
+                            format: int64
+                            type: integer
+                            x-go-name: Stock
+                    required:
+                        - name
+                        - price
+                        - stock
+                        - category
+                    type: object
+            responses:
+                "200":
+                    $ref: '#/responses/productResponse'
+                "400":
+                    $ref: '#/responses/errorResponse'
+                "404":
+                    $ref: '#/responses/errorResponse'
+            security:
+                - BearerAuth: []
+            summary: Actualiza un producto existente (solo admin).
+            tags:
+                - products
+produces:
+    - application/json
+responses:
+    errorResponse:
+        description: ""
+        schema:
+            properties:
+                error:
+                    type: string
+                    x-go-name: Error
+                message:
+                    type: string
+                    x-go-name: Message
+            type: object
+    loginResponse:
+        description: ""
+        schema:
+            properties:
+                token:
+                    type: string
+                    x-go-name: Token
+                user:
+                    properties:
+                        email:
+                            type: string
+                            x-go-name: Email
+                        id:
+                            format: uint64
+                            type: integer
+                            x-go-name: ID
+                        name:
+                            type: string
+                            x-go-name: Name
+                        role:
+                            type: string
+                            x-go-name: Role
+                    type: object
+                    x-go-name: User
+            type: object
+    noContent:
+        description: ""
+    orderListResponse:
+        description: ""
+        schema:
+            items:
+                properties:
+                    id:
+                        format: uint64
+                        type: integer
+                        x-go-name: ID
+                    status:
+                        type: string
+                        x-go-name: Status
+                    total:
+                        format: double
+                        type: number
+                        x-go-name: Total
+                    user_id:
+                        format: uint64
+                        type: integer
+                        x-go-name: UserID
+                type: object
+            type: array
+    orderResponse:
+        description: ""
+        schema:
+            properties:
+                id:
+                    format: uint64
+                    type: integer
+                    x-go-name: ID
+                items:
+                    items:
+                        properties:
+                            name:
+                                type: string
+                                x-go-name: Name
+                            product_id:
+                                format: uint64
+                                type: integer
+                                x-go-name: ProductID
+                            quantity:
+                                format: int64
+                                type: integer
+                                x-go-name: Quantity
+                            unit_price:
+                                format: double
+                                type: number
+                                x-go-name: UnitPrice
+                        type: object
+                    type: array
+                    x-go-name: Items
+                status:
+                    type: string
+                    x-go-name: Status
+                total:
+                    format: double
+                    type: number
+                    x-go-name: Total
+                user_id:
+                    format: uint64
+                    type: integer
+                    x-go-name: UserID
+            type: object
+    productListResponse:
+        description: ""
+        schema:
+            properties:
+                data:
+                    items:
+                        properties:
+                            category:
+                                type: string
+                                x-go-name: Category
+                            description:
+                                type: string
+                                x-go-name: Description
+                            id:
+                                format: uint64
+                                type: integer
+                                x-go-name: ID
+                            name:
+                                type: string
+                                x-go-name: Name
+                            price:
+                                format: double
+                                type: number
+                                x-go-name: Price
+                            stock:
+                                format: int64
+                                type: integer
+                                x-go-name: Stock
+                        type: object
+                    type: array
+                    x-go-name: Data
+                limit:
+                    format: int64
+                    type: integer
+                    x-go-name: Limit
+                page:
+                    format: int64
+                    type: integer
+                    x-go-name: Page
+                total:
+                    format: int64
+                    type: integer
+                    x-go-name: Total
+            type: object
+    productResponse:
+        description: ""
+        schema:
+            properties:
+                category:
+                    type: string
+                    x-go-name: Category
+                description:
+                    type: string
+                    x-go-name: Description
+                id:
+                    format: uint64
+                    type: integer
+                    x-go-name: ID
+                name:
+                    type: string
+                    x-go-name: Name
+                price:
+                    format: double
+                    type: number
+                    x-go-name: Price
+                stock:
+                    format: int64
+                    type: integer
+                    x-go-name: Stock
+            type: object
+    userResponse:
+        description: ""
+        schema:
+            properties:
+                email:
+                    type: string
+                    x-go-name: Email
+                id:
+                    format: uint64
+                    type: integer
+                    x-go-name: ID
+                name:
+                    type: string
+                    x-go-name: Name
+                role:
+                    type: string
+                    x-go-name: Role
+            type: object
+schemes:
+    - http
+    - https
+securityDefinitions:
+    BearerAuth:
+        description: Ingresa "Bearer <token>" obtenido en /auth/login
+        in: header
+        name: Authorization
+        type: apiKey
+swagger: "2.0"

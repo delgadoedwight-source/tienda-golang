@@ -1,0 +1,22 @@
+{{range .Users}}
+<div class="flex flex-col gap-3 border-b border-white/5 px-4 py-3 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+  <div class="min-w-0">
+    <p class="truncate text-sm font-semibold text-white">{{.Name}}</p>
+    <p class="truncate text-xs text-slate-400">{{.Email}}</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-sky-300">
+      {{.Role}}
+    </span>
+    <span class="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+      {{.OrderCount}} {{if eq .OrderCount 1}}orden{{else}}órdenes{{end}}
+    </span>
+    <span class="text-[11px] text-slate-500">Desde {{.CreatedAt.Format "02/01/2006"}}</span>
+  </div>
+</div>
+{{else}}
+<div class="px-4 py-12 text-center">
+  <p class="text-sm font-medium text-slate-300">No hay usuarios para este filtro</p>
+  <p class="mt-1 text-xs text-slate-500">Los usuarios registrados aparecerán aquí.</p>
+</div>
+{{end}}

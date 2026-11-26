@@ -1,0 +1,35 @@
+{{range .Orders}}
+<div class="flex flex-col gap-3 border-b border-white/5 px-4 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+  <div class="min-w-0">
+    <div class="flex flex-wrap items-center gap-2">
+      <p class="text-sm font-semibold text-white">Orden #{{.ID}}</p>
+      <span class="text-[11px] text-slate-500">{{.CreatedAt.Format "02/01/2006 15:04"}}</span>
+    </div>
+    <p class="truncate text-xs text-slate-400">
+      {{if .UserName}}{{.UserName}} · {{.UserEmail}}{{else}}Usuario #{{.UserID}}{{end}}
+    </p>
+    <p class="mt-1 text-xs text-slate-500">{{len .Items}} {{if eq (len .Items) 1}}ítem{{else}}ítems{{end}}</p>
+  </div>
+  <div class="flex items-center gap-3">
+    {{if eq .Status "pending"}}
+    <span class="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-300">{{.Status}}</span>
+    {{else if eq .Status "paid"}}
+    <span class="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-sky-300">{{.Status}}</span>
+    {{else if eq .Status "shipped"}}
+    <span class="rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-violet-300">{{.Status}}</span>
+    {{else if eq .Status "delivered"}}
+    <span class="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">{{.Status}}</span>
+    {{else if eq .Status "cancelled"}}
+    <span class="rounded-full border border-rose-400/30 bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-rose-300">{{.Status}}</span>
+    {{else}}
+    <span class="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-300">{{.Status}}</span>
+    {{end}}
+    <p class="text-base font-semibold text-white">${{printf "%.2f" .Total}}</p>
+  </div>
+</div>
+{{else}}
+<div class="px-4 py-12 text-center">
+  <p class="text-sm font-medium text-slate-300">No hay órdenes para este filtro</p>
+  <p class="mt-1 text-xs text-slate-500">Las órdenes creadas aparecerán aquí.</p>
+</div>
+{{end}}
