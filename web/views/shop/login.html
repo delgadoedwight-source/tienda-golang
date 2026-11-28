@@ -1,0 +1,32 @@
+<section class="mx-auto max-w-md">
+  <div class="fc-card p-6 sm:p-8">
+    <p class="text-xs font-semibold uppercase tracking-[0.3em] text-blue-600">Bienvenido de nuevo</p>
+    <h1 class="mt-2 text-2xl font-semibold">Ingresar a tu cuenta</h1>
+    <p class="mt-2 text-sm fc-muted">Necesitas una sesión para finalizar la compra.</p>
+
+    <div id="shop-auth-error"></div>
+
+    <form id="shop-login-form" class="mt-6 space-y-4">
+      <div>
+        <label for="shop-login-email" class="mb-1 block text-sm font-medium">Correo electrónico</label>
+        <input id="shop-login-email" name="email" type="email" required autocomplete="email"
+               class="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-blue-400">
+      </div>
+      <div>
+        <label for="shop-login-password" class="mb-1 block text-sm font-medium">Contraseña</label>
+        <input id="shop-login-password" name="password" type="password" required autocomplete="current-password"
+               class="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-blue-400">
+      </div>
+      <input type="hidden" name="next" value="{{.Next}}">
+      <button type="button" data-on:click="@post('/shop/login', {contentType: 'form'})"
+              class="fc-btn fc-btn-primary w-full justify-center py-3">
+        Ingresar
+      </button>
+    </form>
+
+    <p class="mt-5 text-center text-sm fc-muted">
+      ¿No tienes cuenta?
+      <a href="/shop/register" class="font-semibold text-blue-600">Regístrate</a>
+    </p>
+  </div>
+</section>

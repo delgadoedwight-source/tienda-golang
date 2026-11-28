@@ -11,6 +11,8 @@ API REST de e-commerce construida con **Go 1.26**, **Fiber v3** y **GORM**, sigu
 - Base de datos PostgreSQL con migraciones automáticas
 - Documentación OpenAPI 2.0 generada con **go-swagger** y Swagger UI interactiva
 - Interfaz gráfica reactiva con **Fiber HTML templates**, **Datastar** y **TailwindCSS**
+- Tienda pública estilo **FreshCart**: catálogo filtrable, carga incremental, carrito en `localStorage` y checkout autenticado
+- Rate limiting con respuestas JSON `429`, upload multipart PNG/JPG y validación JWT RS256 vía JWKS (Auth0)
 - Pruebas unitarias y de integración
 - Docker y Docker Compose para despliegue rápido
 
@@ -38,6 +40,9 @@ ecommerce-api/
 ├── web/                  # Plantillas HTML embebidas de la interfaz gráfica
 │   ├── embed.go          # embed.FS de las vistas
 │   └── views/            # Layouts, páginas y parciales
+│       ├── layouts/      # base.html (panel) y store.html (tienda)
+│       ├── shop/         # portada, carrito, login, registro y pedidos
+│       └── partials/     # grids, tarjetas y controles de carga incremental
 ├── Dockerfile
 ├── docker-compose.yml
 └── .env.example
@@ -115,13 +120,43 @@ a partir de anotaciones en el código (`cmd/api/main.go`, `docs/docs.go` y los h
 
 ### Interfaz Gráfica
 
-La aplicación incluye un panel web reactivo construido con **Fiber HTML templates**
-(motor `gofiber/template/html/v3`), **Datastar** (SSE) y **TailwindCSS** (CDN).
-Las plantillas se embeben en el binario mediante `embed.FS`.
+La aplicación incluye una tienda pública y un panel reactivo construidos con
+**Fiber HTML templates** (motor `gofiber/template/html/v3`), **Datastar** (SSE)
+y estilos TailwindCSS/FreshCart. Las plantillas se embeben en el binario
+mediante `embed.FS`.
+
+#### Tienda pública (`/shop`)
+
+La portada usa el estilo del template
+[FreshCart](https://github.com/codescandy/freshcart-tailwind-ecommerce-HTML-template):
+hero, grid de productos, filtro por nombre/categoría y botón **"Cargar más productos"**.
+
+| Método | Ruta                    | Descripción                                      | Auth  |
+|--------|-------------------------|--------------------------------------------------|-------|
+| GET    | `/`                     | Redirige a la tienda (`/shop`)                   | No    |
+| GET    | `/shop`                 | Portada con catálogo y categorías                | No    |
+| GET    | `/shop/products`        | Filtra el catálogo y reinicia la paginación (SSE) | No    |
+| GET    | `/shop/products/more`   | Siguiente página del catálogo (SSE)              | No    |
+| GET    | `/shop/cart`            | Vista del carrito                                | No    |
+| GET    | `/shop/login`           | Formulario de ingreso                            | No    |
+| POST   | `/shop/login`           | Inicia sesión con cookie `access_token`          | No    |
+| GET    | `/shop/register`        | Formulario de registro                           | No    |
+| POST   | `/shop/register`        | Registra al cliente, inicia sesión y redirige    | No    |
+| POST   | `/shop/checkout`        | Crea la orden desde el carrito (JSON)            | Sí    |
+| GET    | `/shop/orders`          | Historial de pedidos del cliente                 | Sí    |
+| GET    | `/shop/logout`          | Cierra la sesión                                 | No    |
+
+El carrito se guarda en `localStorage` del navegador. El JavaScript embebido
+en `web/views/layouts/store.html` mantiene el contador, las cantidades, el
+subtotal y el drawer lateral. Al finalizar la compra envía
+`{"items":[{"product_id":1,"quantity":2}]}` a `/shop/checkout`; si la sesión no
+existe, redirige a `/shop/login?next=/shop/cart`. El checkout reutiliza
+`OrderUseCase.Create`, por lo que valida stock y lo descuenta en una transacción.
+
+#### Panel de control (`/ui`)
 
 | Método | Ruta                  | Descripción                                   | Auth  |
 |--------|-----------------------|-----------------------------------------------|-------|
-| GET    | `/`                   | Redirige al panel (`/ui`)                     | No    |
 | GET    | `/ui/login`           | Formulario de acceso                          | No    |
 | POST   | `/ui/login`           | Inicia sesión y guarda la cookie `access_token` | No  |
 | GET    | `/ui/logout`          | Cierra la sesión                              | No    |
@@ -152,7 +187,8 @@ Cada sección mantiene sus propias señales de Datastar (`userSearchName`/`userP
 y `orderStatus`/`orderPage`), por lo que filtrar o cargar más en una no afecta a
 las demás.
 
-El acceso usa la cookie HttpOnly `access_token` emitida por `POST /ui/login`.
+El acceso al panel usa la cookie HttpOnly `access_token` emitida por `POST /ui/login`
+(compartida con la tienda, que la emite en `/shop/login` y `/shop/register`).
 Los usuarios con rol `customer` pueden explorar el catálogo en modo lectura; las
 mutaciones requieren rol `admin`. El registro público crea usuarios `customer`,
 por lo que para administrar el panel hay que promover una cuenta en la base de datos:
@@ -162,6 +198,15 @@ UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';
 ```
 
 Luego inicia sesión de nuevo en `http://localhost:3000/ui/login` para refrescar el JWT.
+
+#### Seguridad y límites
+
+- **Rate limiting**: límite global y por ruta; al excederse se responde JSON con
+  status `429` y un mensaje explicativo.
+- **Imágenes**: `ImageURL` en el producto y subida multipart PNG/JPG en
+  `/ui/upload` y `/api/v1/products/upload-image` (solo administradores).
+- **JWT**: tokens HS256 emitidos por el propio servicio y validación opcional
+  RS256 con JWKS de Auth0 en las rutas API.
 
 #### Regenerar el spec
 

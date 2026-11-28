@@ -17,6 +17,7 @@ type Router struct {
 	orderHandler   *handler.OrderHandler
 	uploadHandler  *handler.UploadHandler
 	webHandler     *handler.WebHandler
+	storeHandler   *handler.StoreHandler
 	jwtManager     *jwt.Manager
 }
 
@@ -28,6 +29,7 @@ func NewRouter(
 	orderHandler *handler.OrderHandler,
 	uploadHandler *handler.UploadHandler,
 	webHandler *handler.WebHandler,
+	storeHandler *handler.StoreHandler,
 	jwtManager *jwt.Manager,
 ) *Router {
 	return &Router{
@@ -37,6 +39,7 @@ func NewRouter(
 		orderHandler:   orderHandler,
 		uploadHandler:  uploadHandler,
 		webHandler:     webHandler,
+		storeHandler:   storeHandler,
 		jwtManager:     jwtManager,
 	}
 }
@@ -102,14 +105,21 @@ func (r *Router) RegisterRoutes() {
 
 // registerWebRoutes monta la interfaz gráfica si fue configurada.
 func (r *Router) registerWebRoutes() {
-	if r.webHandler == nil {
+	if r.webHandler == nil && r.storeHandler == nil {
 		return
 	}
 
-	// Redirigir la raíz al panel principal
+	// La raíz lleva a la tienda pública; el panel sigue disponible en /ui.
 	r.app.Get("/", func(c fiber.Ctx) error {
-		return c.Redirect().To("/ui")
+		return c.Redirect().To("/shop")
 	})
+
+	// Tienda pública FreshCart
+	r.registerStoreRoutes()
+
+	if r.webHandler == nil {
+		return
+	}
 
 	// Acceso público: formulario de login
 	r.app.Get("/ui/login", r.webHandler.LoginPage)
@@ -128,6 +138,29 @@ func (r *Router) registerWebRoutes() {
 	ui.Get("/orders/more", r.webHandler.OrdersMore)
 	ui.Get("/orders", r.webHandler.Orders)
 	ui.Post("/upload", r.webHandler.UploadImage)
+}
+
+// registerStoreRoutes monta la tienda pública. El grupo base hidrata la sesión
+// de forma opcional; checkout y pedidos exigen autenticación.
+func (r *Router) registerStoreRoutes() {
+	if r.storeHandler == nil {
+		return
+	}
+
+	shop := r.app.Group("/shop", middleware.OptionalStoreAuth(r.jwtManager))
+	shop.Get("/", r.storeHandler.Home)
+	shop.Get("/products", r.storeHandler.Products)
+	shop.Get("/products/more", r.storeHandler.ProductsMore)
+	shop.Get("/cart", r.storeHandler.CartPage)
+	shop.Get("/login", r.storeHandler.LoginPage)
+	shop.Post("/login", r.storeHandler.Login)
+	shop.Get("/register", r.storeHandler.RegisterPage)
+	shop.Post("/register", r.storeHandler.Register)
+	shop.Get("/logout", r.storeHandler.Logout)
+
+	protected := shop.Group("", middleware.StoreAuthMiddleware(r.jwtManager))
+	protected.Post("/checkout", r.storeHandler.Checkout)
+	protected.Get("/orders", r.storeHandler.Orders)
 }
 
 // App retorna la instancia de Fiber configurada.

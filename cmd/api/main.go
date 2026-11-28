@@ -85,6 +85,7 @@ func main() {
 	// 7. Motor de plantillas HTML para la interfaz gráfica (Fiber + Datastar)
 	views := html.NewFileSystem(http.FS(web.Views()), ".html")
 	webHandler := handler.NewWebHandler(productUseCase, authUseCase, orderUseCase, uploadConfig, views)
+	storeHandler := handler.NewStoreHandler(productUseCase, authUseCase, orderUseCase, views)
 
 	// 8. Configurar rutas y levantar el servidor
 	router := httpdelivery.NewRouter(
@@ -94,6 +95,7 @@ func main() {
 		orderHandler,
 		uploadHandler,
 		webHandler,
+		storeHandler,
 		jwtManager,
 	)
 	router.RegisterRoutes()

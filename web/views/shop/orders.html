@@ -1,0 +1,58 @@
+<section class="mx-auto max-w-4xl">
+  <p class="text-xs font-semibold uppercase tracking-[0.3em] text-blue-600">Tu cuenta</p>
+  <h1 class="mt-2 text-3xl font-semibold">Mis pedidos</h1>
+  <p class="mt-2 text-sm fc-muted">Historial de compras asociadas a tu sesión.</p>
+
+  {{if .Success}}
+  <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+    Orden #{{.Success}} creada correctamente.
+  </div>
+  {{end}}
+
+  <div class="mt-6 space-y-4" data-signals="{modalOpen: false}">
+    {{if .Orders}}
+    {{range .Orders}}
+    <article class="fc-card p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <div>
+          <h2 class="text-lg font-semibold">Orden #{{.ID}}</h2>
+          <p class="text-xs fc-muted">{{.CreatedAt.Format "02/01/2006 15:04"}}</p>
+          <button type="button" data-on:click="$modalOpen = true">
+              Abrir modal
+            </button>
+        </div>
+        <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold uppercase text-blue-700">{{.Status}}</span>
+      </div>
+
+      <ul class="mt-3 space-y-2 text-sm">
+        {{range .Items}}
+        <li class="flex justify-between gap-3">
+          <span>{{.Name}} × {{.Quantity}}</span>
+          <span class="fc-muted">${{printf "%.2f" .UnitPrice}} c/u</span>
+        </li>
+        {{end}}
+      </ul>
+
+      <div class="mt-4 flex justify-end border-t pt-3">
+        <strong>Total: ${{printf "%.2f" .Total}}</strong>
+      </div>
+    </article>
+    {{end}}
+    {{else}}
+    <div class="fc-card p-10 text-center">
+      <p class="text-sm fc-muted">Aún no tienes pedidos.</p>
+      <a href="/shop" class="fc-btn fc-btn-primary mt-4 px-5 py-2">Ir a la tienda</a>
+    </div>
+    {{end}}
+    <div data-show="$modalOpen" class="modal-backdrop">
+        <div class="modal-box">
+          <h2>Título del modal</h2>
+          <p>Contenido dinámico o formulario.</p>
+          <button type="button" data-on:click="$modalOpen = false">
+            Cerrar
+          </button>
+        </div>
+      </div>
+  </div>
+
+</section>

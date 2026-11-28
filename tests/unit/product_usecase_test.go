@@ -39,6 +39,11 @@ func (m *mockProductRepo) FindByName(name, category string, page, limit int) ([]
 	return args.Get(0).([]entity.Product), args.Get(1).(int64), args.Error(2)
 }
 
+func (m *mockProductRepo) FindCategories() ([]string, error) {
+	args := m.Called()
+	return args.Get(0).([]string), args.Error(1)
+}
+
 func (m *mockProductRepo) Update(product *entity.Product) error {
 	args := m.Called(product)
 	return args.Error(0)
@@ -154,6 +159,20 @@ func TestProductUseCase_GetByName_DefaultsPagination(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 1, response.Page)
 	assert.Equal(t, 10, response.Limit)
+	repo.AssertExpectations(t)
+}
+
+func TestProductUseCase_ListCategories_Success(t *testing.T) {
+	repo := new(mockProductRepo)
+	uc := usecase.NewProductUseCase(repo)
+
+	expected := []string{"perifericos", "pantallas"}
+	repo.On("FindCategories").Return(expected, nil)
+
+	categories, err := uc.ListCategories()
+
+	assert.NoError(t, err)
+	assert.Equal(t, expected, categories)
 	repo.AssertExpectations(t)
 }
 

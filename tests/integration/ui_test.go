@@ -59,8 +59,25 @@ func setupUITestApp(t *testing.T) *uiTestApp {
 	uploadConfig := upload.Config{UploadDir: t.TempDir(), BaseURL: ""}
 	views := templatehtml.NewFileSystem(http.FS(web.Views()), ".html")
 	webHandler := handler.NewWebHandler(productUseCase, authUseCase, orderUseCase, uploadConfig, views)
+	storeHandler := handler.NewStoreHandler(productUseCase, authUseCase, orderUseCase, views)
 
 	app := fiber.New(fiber.Config{Views: views})
+
+	// Tienda pública con el mismo esquema de sesión que el enrutador real.
+	shop := app.Group("/shop", middleware.OptionalStoreAuth(jwtManager))
+	shop.Get("/", storeHandler.Home)
+	shop.Get("/products", storeHandler.Products)
+	shop.Get("/products/more", storeHandler.ProductsMore)
+	shop.Get("/cart", storeHandler.CartPage)
+	shop.Get("/login", storeHandler.LoginPage)
+	shop.Post("/login", storeHandler.Login)
+	shop.Get("/register", storeHandler.RegisterPage)
+	shop.Post("/register", storeHandler.Register)
+	shop.Get("/logout", storeHandler.Logout)
+	shopProtected := shop.Group("", middleware.StoreAuthMiddleware(jwtManager))
+	shopProtected.Post("/checkout", storeHandler.Checkout)
+	shopProtected.Get("/orders", storeHandler.Orders)
+
 	app.Get("/ui/login", webHandler.LoginPage)
 	app.Post("/ui/login", webHandler.Login)
 	app.Get("/ui/logout", webHandler.Logout)

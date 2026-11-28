@@ -1,0 +1,32 @@
+<section class="mb-10 overflow-hidden rounded-2xl bg-blue-600 px-8 py-12 text-white">
+  <p class="text-xs font-semibold uppercase tracking-[0.3em] text-blue-100">Tienda pública</p>
+  <h1 class="mt-3 text-3xl font-bold sm:text-4xl">Todo lo que necesitas, en un solo lugar</h1>
+  <p class="mt-3 max-w-2xl text-blue-50">
+    Explora el catálogo, filtra por nombre o categoría y agrega tus productos favoritos al carrito.
+  </p>
+  <a href="#products" class="fc-btn mt-6 bg-white px-5 py-3 text-blue-700">Ver productos</a>
+</section>
+
+<section id="products"
+         data-signals="{searchName: {{printf "%q" .SearchName}}, category: {{printf "%q" .Category}}, page: 1}">
+  <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h2 class="text-2xl font-semibold">Nuestros productos</h2>
+      <p class="mt-1 text-sm fc-muted">Los filtros se aplican al instante con Datastar.</p>
+    </div>
+    <div class="grid w-full gap-3 sm:max-w-xl sm:grid-cols-2">
+      <div class="relative">
+        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 fc-muted"><i class="ti ti-search"></i></span>
+        <input data-bind:searchName data-on:input__debounce.300ms="@get('/shop/products')"
+               type="search" value="{{.SearchName}}" placeholder="Buscar por nombre…"
+               class="w-full rounded-xl border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-400">
+      </div>
+      {{template "partials/shop_categories" .}}
+    </div>
+  </div>
+
+  <div id="shop-filter-error"></div>
+
+  {{template "partials/shop_product_grid" .}}
+  {{template "partials/shop_load_more" .}}
+</section>

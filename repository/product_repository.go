@@ -86,6 +86,19 @@ func (r *productRepository) FindByName(name, category string, page, limit int) (
 	return products, total, nil
 }
 
+// FindCategories lista las categorías distintas ordenadas alfabéticamente.
+func (r *productRepository) FindCategories() ([]string, error) {
+	var categories []string
+	if err := r.db.Model(&entity.Product{}).
+		Where("category <> ''").
+		Distinct().
+		Order("category").
+		Pluck("category", &categories).Error; err != nil {
+		return nil, err
+	}
+	return categories, nil
+}
+
 func (r *productRepository) Update(product *entity.Product) error {
 	return r.db.Save(product).Error
 }

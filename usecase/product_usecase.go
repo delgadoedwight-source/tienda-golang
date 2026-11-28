@@ -85,6 +85,11 @@ func (uc *ProductUseCase) GetByName(name, category string, page, limit int) (*dt
 	return toProductListResponse(products, total, page, limit), nil
 }
 
+// ListCategories retorna las categorías disponibles para el menú de la tienda.
+func (uc *ProductUseCase) ListCategories() ([]string, error) {
+	return uc.productRepo.FindCategories()
+}
+
 // Update actualiza un producto existente.
 func (uc *ProductUseCase) Update(id uint, req *dto.ProductRequest) (*dto.ProductResponse, error) {
 	product, err := uc.productRepo.FindByID(id)

@@ -34,6 +34,14 @@ type OrderResponse struct {
 	CreatedAt time.Time           `json:"created_at"`
 }
 
+// CheckoutResponse resultado de finalizar la compra desde la tienda pública.
+// @Description Orden creada a partir del carrito
+type CheckoutResponse struct {
+	OrderID uint    `json:"order_id"`
+	Total   float64 `json:"total"`
+	Status  string  `json:"status"`
+}
+
 // OrderListResponse lista paginada de órdenes.
 // @Description Órdenes registradas con filtro por estado
 type OrderListResponse struct {

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <!-- Estilos del template FreshCart (Tailwind v3) e iconos Tabler. -->
+  <link rel="stylesheet" href="https://freshcart-tailwind.codescandy.com/assets/css/theme.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.46.0/tabler-icons.min.css">
+  <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"></script>
+  <style>
+    .fc-card { background: #fff; border: 1px solid #e9ecec; border-radius: 1rem; }
+    .fc-muted { color: #6b7280; }
+    .fc-btn { display: inline-flex; align-items: center; gap: .5rem; border-radius: .75rem; padding: .65rem 1rem; font-weight: 600; }
+    .fc-btn-primary { background: #3f83f8; color: #fff; }
+    .fc-btn-primary:hover { background: #2f6fdb; }
+    .fc-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+  </style>
+</head>
+<body class="bg-gray-50 text-dark" data-signals="{cartOpen: false}">
+  <div class="border-b bg-gray-100 py-2 text-center text-xs fc-muted">
+    Envío gratis en compras mayores a $100 · Usa el cupón <strong>FRESHCART</strong>
+  </div>
+
+  <header class="border-b bg-white">
+    <nav class="container flex flex-wrap items-center justify-between gap-4 py-4">
+      <a href="/shop" class="flex items-center gap-2 text-xl font-bold text-dark">
+        <i class="ti ti-gift"></i>
+        <span>Fresh<span class="text-blue-500">Cart</span></span>
+      </a>
+
+      <div class="order-3 w-full sm:order-2 sm:w-auto">
+        <a href="/shop#products" class="px-3 py-2 text-sm font-medium hover:text-blue-600">Tienda</a>
+        {{if .Email}}
+        <a href="/shop/orders" class="px-3 py-2 text-sm font-medium hover:text-blue-600">Mis pedidos</a>
+        {{end}}
+        <a href="/ui" class="px-3 py-2 text-sm font-medium hover:text-blue-600">Panel</a>
+      </div>
+
+      <div class="flex items-center gap-2 sm:order-3">
+        <button type="button" data-cart-open aria-label="Abrir carrito"
+            data-on:click="$modalOpen = true"
+                class="relative flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:border-blue-400">
+          <i class="ti ti-shopping-cart text-lg"></i>
+          <span data-cart-count class="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-bold text-white">0</span>
+        </button>
+        {{if .Email}}
+        <span class="hidden text-sm fc-muted md:inline">{{.Email}}</span>
+        <a href="/shop/logout" class="fc-btn fc-btn-primary text-sm">Salir</a>
+        {{else}}
+        <a href="/shop/login" class="px-3 py-2 text-sm font-medium hover:text-blue-600">Ingresar</a>
+        <a href="/shop/register" class="fc-btn fc-btn-primary text-sm">Registrarse</a>
+        {{end}}
+      </div>
+    </nav>
+  </header>
+
+  <main class="container py-8">
+    {{embed}}
+  </main>
+
+  <footer class="mt-12 border-t bg-white py-8 text-center text-sm fc-muted">
+    FreshCart · Catálogo reactivo con Datastar + carrito local + checkout seguro
+  </footer>
+
+  <div data-cart-overlay class="fixed inset-0 z-40 hidden bg-black/40"></div>
+
+  <aside data-cart-drawer data-show="$modalOpen"
+         class="fixed right-0 top-0 z-50 flex h-full w-full max-w-md translate-x-full flex-col bg-white shadow-2xl transition-transform duration-300">
+    <div class="flex items-center justify-between border-b px-5 py-4">
+      <h2 class="text-lg font-semibold">Tu carrito</h2>
+      <button type="button" data-cart-close aria-label="Cerrar carrito" class="text-2xl leading-none fc-muted">
+        <i class="ti ti-x" data-on:click="$modalOpen = false"></i>
+      </button>
+    </div>
+
+    <div data-cart-items class="flex-1 space-y-4 overflow-y-auto px-5 py-4"></div>
+
+    <div class="border-t px-5 py-4">
+      <div class="mb-3 flex items-center justify-between">
+        <span class="text-sm fc-muted">Subtotal</span>
+        <strong data-cart-total class="text-xl">$0.00</strong>
+      </div>
+      <p data-checkout-error class="hidden mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"></p>
+      <button type="button" data-checkout disabled class="fc-btn fc-btn-primary w-full justify-center">
+        Finalizar compra
+      </button>
+      <p class="mt-2 text-center text-xs fc-muted">El pago se confirma al crear la orden.</p>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      const CART_KEY = 'freshcart-cart';
+
+      function readCart() {
+        try {
+          const raw = localStorage.getItem(CART_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function writeCart(items) {
+        localStorage.setItem(CART_KEY, JSON.stringify(items));
+        renderCart();
+      }
+
+      function money(value) {
+        return '$' + Number(value || 0).toFixed(2);
+      }
+
+      function escapeHtml(value) {
+        const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+          return entities[char];
+        });
+      }
+
+      function all(selector) {
+        return Array.prototype.slice.call(document.querySelectorAll(selector));
+      }
+
+      function renderCart() {
+        const items = readCart();
+        const count = items.reduce(function (sum, item) { return sum + item.quantity; }, 0);
+        const subtotal = items.reduce(function (sum, item) { return sum + item.price * item.quantity; }, 0);
+
+        all('[data-cart-count]').forEach(function (el) { el.textContent = String(count); });
+        all('[data-cart-total]').forEach(function (el) { el.textContent = money(subtotal); });
+        all('[data-checkout]').forEach(function (el) { el.disabled = items.length === 0; });
+
+        all('[data-cart-items]').forEach(function (container) {
+          if (!items.length) {
+            container.innerHTML = '<p class="py-10 text-center text-sm fc-muted">Tu carrito está vacío. Agrega productos desde la tienda.</p>';
+            return;
+          }
+
+          container.innerHTML = items.map(function (item) {
+            return '<div class="flex gap-3 border-b pb-3">' +
+              '<div class="h-16 w-16 flex-none overflow-hidden rounded-lg bg-gray-100">' +
+              (item.image ? '<img src="' + escapeHtml(item.image) + '" alt="" class="h-full w-full object-cover">' : '') +
+              '</div>' +
+              '<div class="min-w-0 flex-1">' +
+              '<p class="truncate text-sm font-semibold">' + escapeHtml(item.name) + '</p>' +
+              '<p class="text-xs fc-muted">' + money(item.price) + ' c/u</p>' +
+              '<div class="mt-2 flex items-center gap-2">' +
+              '<button type="button" data-cart-dec="' + item.id + '" class="h-7 w-7 rounded border" aria-label="Restar">-</button>' +
+              '<span class="w-6 text-center text-sm">' + item.quantity + '</span>' +
+              '<button type="button" data-cart-inc="' + item.id + '" class="h-7 w-7 rounded border" aria-label="Sumar">+</button>' +
+              '<button type="button" data-cart-remove="' + item.id + '" class="ml-auto text-xs text-rose-600">Quitar</button>' +
+              '</div></div></div>';
+          }).join('');
+        });
+      }
+
+      function openCart() {
+        const drawer = document.querySelector('[data-cart-drawer]');
+        const overlay = document.querySelector('[data-cart-overlay]');
+        if (drawer) drawer.classList.remove('translate-x-full');
+        if (overlay) overlay.classList.remove('hidden');
+      }
+
+      function closeCart() {
+        const drawer = document.querySelector('[data-cart-drawer]');
+        const overlay = document.querySelector('[data-cart-overlay]');
+        if (drawer) drawer.classList.add('translate-x-full');
+        if (overlay) overlay.classList.add('hidden');
+      }
+
+      function changeQuantity(id, delta) {
+        const items = readCart();
+        const target = items.find(function (item) { return item.id === id; });
+        if (!target) return;
+        target.quantity += delta;
+        if (target.quantity < 1) {
+          writeCart(items.filter(function (item) { return item.id !== id; }));
+          return;
+        }
+        writeCart(items);
+      }
+
+      function addToCart(button) {
+        const id = Number(button.getAttribute('data-id'));
+        if (!id) return;
+        const items = readCart();
+        const existing = items.find(function (item) { return item.id === id; });
+        if (existing) {
+          existing.quantity += 1;
+        } else {
+          items.push({
+            id: id,
+            name: button.getAttribute('data-name') || 'Producto',
+            price: Number(button.getAttribute('data-price')) || 0,
+            image: button.getAttribute('data-image') || '',
+            quantity: 1
+          });
+        }
+        writeCart(items);
+        openCart();
+      }
+
+      function showCheckoutError(message) {
+        all('[data-checkout-error]').forEach(function (el) {
+          el.textContent = message;
+          el.classList.remove('hidden');
+        });
+      }
+
+      async function checkout() {
+        const items = readCart();
+        if (!items.length) return;
+
+        const buttons = all('[data-checkout]');
+        buttons.forEach(function (el) { el.disabled = true; });
+
+        try {
+          const response = await fetch('/shop/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({
+              items: items.map(function (item) {
+                return { product_id: item.id, quantity: item.quantity };
+              })
+            })
+          });
+
+          if (response.status === 401) {
+            window.location.href = '/shop/login?next=' + encodeURIComponent('/shop/cart');
+            return;
+          }
+
+          const data = await response.json();
+          if (!response.ok) {
+            showCheckoutError(data.message || data.error || 'No se pudo completar la compra');
+            return;
+          }
+
+          localStorage.removeItem(CART_KEY);
+          renderCart();
+          window.location.href = '/shop/orders?success=' + data.order_id;
+        } catch (error) {
+          showCheckoutError('No se pudo conectar con el servidor');
+        } finally {
+          buttons.forEach(function (el) { el.disabled = false; });
+        }
+      }
+
+      document.addEventListener('click', function (event) {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+
+        const add = target.closest('[data-add-to-cart]');
+        if (add) {
+          event.preventDefault();
+          addToCart(add);
+          return;
+        }
+        if (target.closest('[data-cart-open]')) { openCart(); return; }
+        if (target.closest('[data-cart-close]') || target.closest('[data-cart-overlay]')) { closeCart(); return; }
+
+        const inc = target.closest('[data-cart-inc]');
+        if (inc) { changeQuantity(Number(inc.getAttribute('data-cart-inc')), 1); return; }
+
+        const dec = target.closest('[data-cart-dec]');
+        if (dec) { changeQuantity(Number(dec.getAttribute('data-cart-dec')), -1); return; }
+
+        const remove = target.closest('[data-cart-remove]');
+        if (remove) {
+          const id = Number(remove.getAttribute('data-cart-remove'));
+          writeCart(readCart().filter(function (item) { return item.id !== id; }));
+          return;
+        }
+
+        if (target.closest('[data-checkout]')) { checkout(); }
+      });
+
+      document.addEventListener('DOMContentLoaded', renderCart);
+      renderCart();
+    })();
+  </script>
+</body>
+</html>
