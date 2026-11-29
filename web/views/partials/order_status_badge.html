@@ -1,0 +1,13 @@
+{{if eq .Status "pending"}}
+<span id="order-status-{{.ID}}" class="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-300">{{.Status}}</span>
+{{else if eq .Status "paid"}}
+<span id="order-status-{{.ID}}" class="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-sky-300">{{.Status}}</span>
+{{else if eq .Status "shipped"}}
+<span id="order-status-{{.ID}}" class="rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-violet-300">{{.Status}}</span>
+{{else if eq .Status "delivered"}}
+<span id="order-status-{{.ID}}" class="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-300">{{.Status}}</span>
+{{else if eq .Status "cancelled"}}
+<span id="order-status-{{.ID}}" class="rounded-full border border-rose-400/30 bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-rose-300">{{.Status}}</span>
+{{else}}
+<span id="order-status-{{.ID}}" class="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-300">{{.Status}}</span>
+{{end}}

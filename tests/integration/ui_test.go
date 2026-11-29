@@ -92,6 +92,7 @@ func setupUITestApp(t *testing.T) *uiTestApp {
 	ui.Get("/users", webHandler.Users)
 	ui.Get("/orders/more", webHandler.OrdersMore)
 	ui.Get("/orders", webHandler.Orders)
+	ui.Post("/orders/status", webHandler.UpdateStatus)
 	ui.Post("/upload", webHandler.UploadImage)
 
 	return &uiTestApp{app: app, db: db, jwtManager: jwtManager, authUC: authUseCase}
@@ -147,6 +148,23 @@ func (a *uiTestApp) doUIRequest(t *testing.T, method, path string, body []byte, 
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Datastar-Request", "true")
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+
+	resp, err := a.app.Test(req, fiber.TestConfig{Timeout: 0})
+	require.NoError(t, err)
+	return resp
+}
+
+// doUIFormRequest envía un formulario del panel con una cookie de sesión.
+func doUIFormRequest(t *testing.T, a *uiTestApp, path string, form url.Values, cookie *http.Cookie) *http.Response {
+	t.Helper()
+
+	req, err := http.NewRequest(http.MethodPost, "http://localhost"+path, strings.NewReader(form.Encode()))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
 	if cookie != nil {
 		req.AddCookie(cookie)
 	}
@@ -387,7 +405,7 @@ func TestUI_OrdersFilterAndLoadMore(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	first := readBody(t, resp)
-	assert.Equal(t, 5, strings.Count(first, "Orden #"))
+	assert.Equal(t, 5, strings.Count(first, "data-order-modal-open=\""))
 	assert.Contains(t, first, "buyer@ui.test")
 	assert.Contains(t, first, "Mostrando 5 de 6")
 	assert.Contains(t, first, "Cargar más órdenes")
@@ -397,7 +415,7 @@ func TestUI_OrdersFilterAndLoadMore(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	second := readBody(t, resp)
-	assert.Equal(t, 1, strings.Count(second, "Orden #"))
+	assert.Equal(t, 1, strings.Count(second, "data-order-modal-open=\""))
 	assert.Contains(t, second, "Mostrando las 6 órdenes")
 	assert.NotContains(t, second, "Cargar más órdenes")
 }

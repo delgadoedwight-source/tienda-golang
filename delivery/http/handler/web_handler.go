@@ -430,6 +430,66 @@ func (h *WebHandler) OrdersMore(c fiber.Ctx) error {
 	})
 }
 
+// UpdateStatus cambia el estado de una orden desde el modal del panel.
+// Responde JSON para que el script del modal actualice el badge sin recargar.
+func (h *WebHandler) UpdateStatus(c fiber.Ctx) error {
+	if !isAdmin(c) {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error":   "forbidden",
+			"message": "Se requiere rol de administrador",
+		})
+	}
+
+	id, err := strconv.ParseUint(c.FormValue("orderId"), 10, 32)
+	if err != nil || id == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "invalid_order_id",
+			"message": "El ID de la orden no es válido",
+		})
+	}
+
+	status := c.FormValue("status")
+	validStatuses := map[string]bool{
+		"pending": true, "paid": true, "shipped": true,
+		"delivered": true, "cancelled": true,
+	}
+	if !validStatuses[status] {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error":   "invalid_status",
+			"message": "El estado debe ser pending, paid, shipped, delivered o cancelled",
+		})
+	}
+
+	order, err := h.orderUseCase.UpdateStatus(uint(id), status)
+	if err != nil {
+		if err.Error() == "order not found" {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+				"error":   "order_not_found",
+				"message": "La orden no existe",
+			})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "update_failed",
+			"message": err.Error(),
+		})
+	}
+
+	badge, err := h.orderStatusBadgeHTML(order)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error":   "render_failed",
+			"message": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"id":      order.ID,
+		"status":  order.Status,
+		"badge":   badge,
+		"message": "Estado de la orden actualizado",
+	})
+}
+
 // CreateProduct crea un producto a partir de las señales de Datastar.
 func (h *WebHandler) CreateProduct(c fiber.Ctx) error {
 	if !isAdmin(c) {
@@ -665,6 +725,14 @@ func (h *WebHandler) orderLoadMoreHTML(page int, total int64) (string, error) {
 		"HasMore": hasMore(page, webOrderPageSize, total),
 		"Shown":   shownCount(page, webOrderPageSize, total),
 		"Total":   total,
+	})
+}
+
+// orderStatusBadgeHTML renderiza el badge actualizado de una orden.
+func (h *WebHandler) orderStatusBadgeHTML(order *dto.OrderResponse) (string, error) {
+	return h.renderPartial("partials/order_status_badge", fiber.Map{
+		"ID":     order.ID,
+		"Status": order.Status,
 	})
 }
 

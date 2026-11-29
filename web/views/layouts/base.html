@@ -9,5 +9,95 @@
 </head>
 <body class="min-h-full bg-slate-950 text-slate-100 antialiased">
   {{embed}}
+
+  <script>
+    (function () {
+      function showError(element, message) {
+        if (!element) return;
+        element.textContent = message;
+        element.classList.remove('hidden');
+      }
+
+      async function saveStatus(button) {
+        const modal = button.closest('[data-order-modal]');
+        if (!modal) return;
+
+        const id = button.getAttribute('data-order-status-save');
+        const select = modal.querySelector('[data-order-status-select]');
+        const errorBox = modal.querySelector('[data-order-status-error]');
+        const status = select ? select.value : '';
+        if (!id || !status) return;
+
+        if (errorBox) errorBox.classList.add('hidden');
+        button.disabled = true;
+
+        try {
+          const body = new URLSearchParams();
+          body.set('orderId', id);
+          body.set('status', status);
+
+          const response = await fetch('/ui/orders/status', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Accept': 'application/json'
+            },
+            body: body.toString()
+          });
+          const data = await response.json();
+
+          if (!response.ok) {
+            showError(errorBox, data.message || data.error || 'No se pudo actualizar el estado');
+            return;
+          }
+
+          const badge = document.getElementById('order-status-' + id);
+          if (badge && data.badge) badge.outerHTML = data.badge;
+
+          const flash = document.getElementById('flash');
+          if (flash) {
+            flash.innerHTML = '<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300">Estado de la orden actualizado</div>';
+          }
+
+          modal.classList.add('hidden');
+        } catch (error) {
+          showError(errorBox, 'No se pudo conectar con el servidor');
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      document.addEventListener('click', function (event) {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+
+        const open = target.closest('[data-order-modal-open]');
+        if (open) {
+          const modal = document.getElementById('order-modal-' + open.getAttribute('data-order-modal-open'));
+          if (modal) {
+            modal.classList.remove('hidden');
+            const errorBox = modal.querySelector('[data-order-status-error]');
+            if (errorBox) errorBox.classList.add('hidden');
+          }
+          return;
+        }
+
+        const close = target.closest('[data-order-modal-close]');
+        if (close) {
+          const modal = close.closest('[data-order-modal]');
+          if (modal) modal.classList.add('hidden');
+          return;
+        }
+
+        if (target.matches('[data-order-modal]')) {
+          target.classList.add('hidden');
+          return;
+        }
+
+        const save = target.closest('[data-order-status-save]');
+        if (save) saveStatus(save);
+      });
+    })();
+  </script>
 </body>
 </html>

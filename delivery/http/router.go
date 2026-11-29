@@ -137,6 +137,7 @@ func (r *Router) registerWebRoutes() {
 	ui.Get("/users", r.webHandler.Users)
 	ui.Get("/orders/more", r.webHandler.OrdersMore)
 	ui.Get("/orders", r.webHandler.Orders)
+	ui.Post("/orders/status", r.webHandler.UpdateStatus)
 	ui.Post("/upload", r.webHandler.UploadImage)
 }
 

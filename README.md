@@ -169,6 +169,7 @@ existe, redirige a `/shop/login?next=/shop/cart`. El checkout reutiliza
 | GET    | `/ui/users/more`      | Siguiente página de usuarios                  | Admin |
 | GET    | `/ui/orders`          | Parcial de órdenes (filtro por estado)        | Admin |
 | GET    | `/ui/orders/more`     | Siguiente página de órdenes                   | Admin |
+| POST   | `/ui/orders/status`   | Cambia el estado de una orden (JSON)          | Admin |
 | POST   | `/ui/upload`          | Sube una imagen PNG/JPG (multipart)           | Admin |
 
 El panel permite filtrar el catálogo por **nombre** y **categoría** de forma
@@ -182,6 +183,9 @@ paginación incremental:
   órdenes asociadas, con filtro por nombre.
 - **Órdenes**: historial de compras con cliente, total, ítems, fecha y estado,
   con filtro por `status` (`pending`, `paid`, `shipped`, `delivered`, `cancelled`).
+  Cada fila tiene un botón **"Gestionar"** que abre un modal con el detalle de
+  los productos, cantidades y precios unitarios, y permite cambiar el estado.
+  El cambio se envía a `POST /ui/orders/status` y actualiza el badge sin recargar.
 
 Cada sección mantiene sus propias señales de Datastar (`userSearchName`/`userPage`
 y `orderStatus`/`orderPage`), por lo que filtrar o cargar más en una no afecta a
