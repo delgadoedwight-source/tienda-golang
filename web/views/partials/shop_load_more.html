@@ -1,6 +1,6 @@
 <div id="shop-load-more" class="mt-8 text-center">
   {{if .HasMore}}
-  <button type="button" data-on:click="@get('/shop/products/more')"
+  <button type="button" data-on:click="@get('{{.MoreURL}}')"
           class="fc-btn fc-btn-primary px-5 py-3">
     Cargar más productos
   </button>

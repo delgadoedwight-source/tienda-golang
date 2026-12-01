@@ -26,11 +26,19 @@ func NewOrderUseCase(orderRepo domain.OrderRepository, productRepo domain.Produc
 // Create crea una nueva orden para el usuario, validando stock y calculando el total.
 // La operación se ejecuta dentro de una transacción para garantizar consistencia.
 func (uc *OrderUseCase) Create(userID uint, req *dto.OrderRequest) (*dto.OrderResponse, error) {
-	// Construir las líneas de la orden verificando stock disponible
-	items := make([]entity.OrderItem, 0, len(req.Items))
+	consolidated := consolidateOrderItems(req.Items)
+	if len(consolidated) == 0 {
+		return nil, errors.New("order must contain at least one item")
+	}
+
+	items := make([]entity.OrderItem, 0, len(consolidated))
 	var total float64
 
-	for _, itemReq := range req.Items {
+	for _, itemReq := range consolidated {
+		if itemReq.ProductID == 0 || itemReq.Quantity <= 0 {
+			return nil, errors.New("invalid order item")
+		}
+
 		product, err := uc.productRepo.FindByID(itemReq.ProductID)
 		if err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -40,7 +48,7 @@ func (uc *OrderUseCase) Create(userID uint, req *dto.OrderRequest) (*dto.OrderRe
 		}
 
 		if product.Stock < itemReq.Quantity {
-			return nil, errors.New("insufficient stock for product: " + product.Name)
+			return nil, NewInsufficientStockError(product.Name, product.Stock, itemReq.Quantity)
 		}
 
 		items = append(items, entity.OrderItem{
@@ -58,16 +66,28 @@ func (uc *OrderUseCase) Create(userID uint, req *dto.OrderRequest) (*dto.OrderRe
 		Status: entity.OrderStatusPending,
 	}
 
-	// Persistir la orden y decrementar el stock de forma transaccional
+	// Persistir la orden y decrementar el stock de forma transaccional.
+	// El UPDATE condicional evita sobreventa ante concurrencia.
 	err := uc.orderRepo.WithTransaction(func(tx *gorm.DB) error {
 		if err := tx.Create(order).Error; err != nil {
 			return err
 		}
 		for _, item := range order.Items {
-			if err := tx.Model(&entity.Product{}).
-				Where("id = ?", item.ProductID).
-				UpdateColumn("stock", gorm.Expr("stock - ?", item.Quantity)).Error; err != nil {
-				return err
+			result := tx.Model(&entity.Product{}).
+				Where("id = ? AND stock >= ? AND deleted_at IS NULL", item.ProductID, item.Quantity).
+				UpdateColumn("stock", gorm.Expr("stock - ?", item.Quantity))
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				var p entity.Product
+				if err := tx.Select("id", "name", "stock").First(&p, item.ProductID).Error; err != nil {
+					if errors.Is(err, gorm.ErrRecordNotFound) {
+						return errors.New("product not found")
+					}
+					return err
+				}
+				return NewInsufficientStockError(p.Name, p.Stock, item.Quantity)
 			}
 		}
 		return nil
@@ -77,6 +97,20 @@ func (uc *OrderUseCase) Create(userID uint, req *dto.OrderRequest) (*dto.OrderRe
 	}
 
 	return toOrderResponse(order), nil
+}
+
+func consolidateOrderItems(items []dto.OrderItemRequest) []dto.OrderItemRequest {
+	merged := make([]dto.OrderItemRequest, 0, len(items))
+	index := map[uint]int{}
+	for _, item := range items {
+		if idx, ok := index[item.ProductID]; ok {
+			merged[idx].Quantity += item.Quantity
+			continue
+		}
+		index[item.ProductID] = len(merged)
+		merged = append(merged, dto.OrderItemRequest{ProductID: item.ProductID, Quantity: item.Quantity})
+	}
+	return merged
 }
 
 // GetByID obtiene una orden por su ID.

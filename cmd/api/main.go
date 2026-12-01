@@ -63,17 +63,21 @@ func main() {
 
 	// 4. Inicializar repositorios (capa de datos)
 	userRepo := repository.NewUserRepository(db)
+	categoryRepo := repository.NewCategoryRepository(db)
 	productRepo := repository.NewProductRepository(db)
 	orderRepo := repository.NewOrderRepository(db)
 
 	// 5. Inicializar casos de uso (capa de lógica de negocio)
 	authUseCase := usecase.NewAuthUseCase(userRepo, jwtManager, cfg.AdminEmails...)
-	productUseCase := usecase.NewProductUseCase(productRepo)
+	categoryUseCase := usecase.NewCategoryUseCase(categoryRepo)
+	productUseCase := usecase.NewProductUseCase(productRepo, categoryRepo)
 	orderUseCase := usecase.NewOrderUseCase(orderRepo, productRepo)
+	cartUseCase := usecase.NewCartUseCase(productRepo)
 
 	// 6. Inicializar handlers HTTP (capa de entrega)
 	authHandler := handler.NewAuthHandler(authUseCase)
 	productHandler := handler.NewProductHandler(productUseCase)
+	categoryHandler := handler.NewCategoryHandler(categoryUseCase)
 	orderHandler := handler.NewOrderHandler(orderUseCase)
 	googleHandler := handler.NewGoogleAuthHandler(cfg.Google, authUseCase, cfg.AppEnv)
 
@@ -85,14 +89,15 @@ func main() {
 
 	// 7. Motor de plantillas HTML para la interfaz gráfica (Fiber + Datastar)
 	views := html.NewFileSystem(http.FS(web.Views()), ".html")
-	webHandler := handler.NewWebHandler(productUseCase, authUseCase, orderUseCase, uploadConfig, views)
-	storeHandler := handler.NewStoreHandler(productUseCase, authUseCase, orderUseCase, views)
+	webHandler := handler.NewWebHandler(productUseCase, categoryUseCase, authUseCase, orderUseCase, uploadConfig, views)
+	storeHandler := handler.NewStoreHandler(productUseCase, categoryUseCase, authUseCase, orderUseCase, cartUseCase, views)
 
 	// 8. Configurar rutas y levantar el servidor
 	router := httpdelivery.NewRouter(
 		views,
 		authHandler,
 		productHandler,
+		categoryHandler,
 		orderHandler,
 		uploadHandler,
 		webHandler,

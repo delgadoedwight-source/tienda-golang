@@ -23,27 +23,30 @@ const (
 
 // WebHandler sirve la interfaz gráfica del catálogo (Datastar + Tailwind).
 type WebHandler struct {
-	productUseCase *usecase.ProductUseCase
-	authUseCase    *usecase.AuthUseCase
-	orderUseCase   *usecase.OrderUseCase
-	uploadConfig   upload.Config
-	views          fiber.Views
+	productUseCase  *usecase.ProductUseCase
+	categoryUseCase *usecase.CategoryUseCase
+	authUseCase     *usecase.AuthUseCase
+	orderUseCase    *usecase.OrderUseCase
+	uploadConfig    upload.Config
+	views           fiber.Views
 }
 
 // NewWebHandler crea una nueva instancia de WebHandler.
 func NewWebHandler(
 	productUseCase *usecase.ProductUseCase,
+	categoryUseCase *usecase.CategoryUseCase,
 	authUseCase *usecase.AuthUseCase,
 	orderUseCase *usecase.OrderUseCase,
 	uploadConfig upload.Config,
 	views fiber.Views,
 ) *WebHandler {
 	return &WebHandler{
-		productUseCase: productUseCase,
-		authUseCase:    authUseCase,
-		orderUseCase:   orderUseCase,
-		uploadConfig:   uploadConfig,
-		views:          views,
+		productUseCase:  productUseCase,
+		categoryUseCase: categoryUseCase,
+		authUseCase:     authUseCase,
+		orderUseCase:    orderUseCase,
+		uploadConfig:    uploadConfig,
+		views:           views,
 	}
 }
 
@@ -64,24 +67,32 @@ type webSignals struct {
 	Price          float64 `json:"price"`
 	Stock          int     `json:"stock"`
 	Category       string  `json:"category"`
+	CategoryID     string  `json:"categoryId"`
+	NewCategory    string  `json:"newCategory"`
 	ImageURL       string  `json:"imageUrl"`
 }
 
 // Index renderiza la página principal del panel.
 func (h *WebHandler) Index(c fiber.Ctx) error {
-	resp, err := h.productUseCase.GetByName("", "", 1, webPageSize)
+	resp, err := h.productUseCase.GetByName("", 0, 1, webPageSize)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
+	}
+
+	categories, err := h.categoryUseCase.List()
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).SendString(err.Error())
 	}
 
 	data := fiber.Map{
-		"Title":    "Productos",
-		"Email":    c.Locals("email"),
-		"Products": resp.Data,
-		"Total":    resp.Total,
-		"IsAdmin":  isAdmin(c),
-		"HasMore":  hasMore(1, webPageSize, resp.Total),
-		"Shown":    shownCount(1, webPageSize, resp.Total),
+		"Title":      "Productos",
+		"Email":      c.Locals("email"),
+		"Products":   resp.Data,
+		"Categories": categories,
+		"Total":      resp.Total,
+		"IsAdmin":    isAdmin(c),
+		"HasMore":    hasMore(1, webPageSize, resp.Total),
+		"Shown":      shownCount(1, webPageSize, resp.Total),
 	}
 
 	// Las secciones de usuarios y órdenes solo están disponibles para admin.
@@ -154,7 +165,7 @@ func (h *WebHandler) ProductGrid(c fiber.Ctx) error {
 		return h.flash(c, "No se pudieron leer los filtros", "error")
 	}
 
-	resp, err := h.productUseCase.GetByName(s.SearchName, s.SearchCategory, 1, webPageSize)
+	resp, err := h.productUseCase.GetByName(s.SearchName, parseUintString(s.SearchCategory), 1, webPageSize)
 	if err != nil {
 		return h.flash(c, err.Error(), "error")
 	}
@@ -198,7 +209,7 @@ func (h *WebHandler) LoadMore(c fiber.Ctx) error {
 		page = 2
 	}
 
-	resp, err := h.productUseCase.GetByName(s.SearchName, s.SearchCategory, page, webPageSize)
+	resp, err := h.productUseCase.GetByName(s.SearchName, parseUintString(s.SearchCategory), page, webPageSize)
 	if err != nil {
 		return h.flash(c, err.Error(), "error")
 	}
@@ -501,7 +512,12 @@ func (h *WebHandler) CreateProduct(c fiber.Ctx) error {
 		return h.flash(c, "Datos del producto inválidos", "error")
 	}
 
-	if s.Name == "" || s.Category == "" || s.Price <= 0 || s.Stock < 0 {
+	newCategory := s.NewCategory
+	if newCategory == "" {
+		newCategory = s.Category
+	}
+	categoryID := parseUintString(s.CategoryID)
+	if s.Name == "" || (categoryID == 0 && newCategory == "") || s.Price <= 0 || s.Stock < 0 {
 		return h.flash(c, "Nombre y categoría son obligatorios; el precio debe ser mayor que 0", "error")
 	}
 
@@ -510,14 +526,15 @@ func (h *WebHandler) CreateProduct(c fiber.Ctx) error {
 		Description: s.Description,
 		Price:       s.Price,
 		Stock:       s.Stock,
-		Category:    s.Category,
+		CategoryID:  categoryID,
+		Category:    newCategory,
 		ImageURL:    s.ImageURL,
 	}); err != nil {
 		return h.flash(c, err.Error(), "error")
 	}
 
 	// Refrescar el catálogo respetando los filtros activos.
-	resp, err := h.productUseCase.GetByName(s.SearchName, s.SearchCategory, 1, webPageSize)
+	resp, err := h.productUseCase.GetByName(s.SearchName, parseUintString(s.SearchCategory), 1, webPageSize)
 	if err != nil {
 		return h.flash(c, err.Error(), "error")
 	}
@@ -545,7 +562,8 @@ func (h *WebHandler) CreateProduct(c fiber.Ctx) error {
 			return err
 		}
 		if err := sse.MarshalAndPatchSignals(map[string]any{
-			"name": "", "description": "", "price": 0, "stock": 0, "category": "", "imageUrl": "", "page": 1,
+			"name": "", "description": "", "price": 0, "stock": 0, "category": "", "categoryId": "",
+			"newCategory": "", "imageUrl": "", "page": 1,
 		}); err != nil {
 			return err
 		}
@@ -577,7 +595,7 @@ func (h *WebHandler) DeleteProduct(c fiber.Ctx) error {
 		return h.flash(c, err.Error(), "error")
 	}
 
-	resp, err := h.productUseCase.GetByName(s.SearchName, s.SearchCategory, 1, webPageSize)
+	resp, err := h.productUseCase.GetByName(s.SearchName, parseUintString(s.SearchCategory), 1, webPageSize)
 	if err != nil {
 		return h.flash(c, err.Error(), "error")
 	}
@@ -788,4 +806,14 @@ func alertHTML(id, message, kind string) string {
 func isAdmin(c fiber.Ctx) bool {
 	role, _ := c.Locals("role").(string)
 	return role == "admin"
+}
+
+// parseUintString convierte una señal de Datastar en uint, devolviendo 0 si
+// el valor no es un número válido (por ejemplo, un filtro de texto antiguo).
+func parseUintString(value string) uint {
+	id, err := strconv.ParseUint(value, 10, 32)
+	if err != nil {
+		return 0
+	}
+	return uint(id)
 }

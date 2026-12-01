@@ -31,7 +31,7 @@ func (s *IntegrationSuite) SetupSuite() {
 		s.T().Fatalf("failed to open test database: %v", err)
 	}
 
-	err = db.AutoMigrate(&entity.User{}, &entity.Product{}, &entity.Order{}, &entity.OrderItem{})
+	err = db.AutoMigrate(&entity.User{}, &entity.Category{}, &entity.Product{}, &entity.Order{}, &entity.OrderItem{})
 	if err != nil {
 		s.T().Fatalf("failed to migrate test database: %v", err)
 	}
@@ -52,6 +52,7 @@ func setupTestApp(db *gorm.DB) *fiber.App {
 
 	// Repositorios reales con SQLite
 	userRepo := newTestUserRepo(db)
+	categoryRepo := newTestCategoryRepo(db)
 	productRepo := newTestProductRepo(db)
 	orderRepo := newTestOrderRepo(db)
 
@@ -60,7 +61,7 @@ func setupTestApp(db *gorm.DB) *fiber.App {
 
 	// Casos de uso reales
 	authUseCase := newTestAuthUseCase(userRepo, jwtManager)
-	productUseCase := newTestProductUseCase(productRepo)
+	productUseCase := newTestProductUseCase(productRepo, categoryRepo)
 	orderUseCase := newTestOrderUseCase(orderRepo, productRepo)
 
 	// Handlers reales

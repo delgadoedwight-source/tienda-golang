@@ -1,5 +1,5 @@
 <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
-     data-signals="{searchName: '', searchCategory: '', page: 1, userSearchName: '', userPage: 1, orderStatus: '', orderPage: 1, name: '', description: '', price: 0, stock: 0, category: '', imageUrl: ''}">
+     data-signals="{searchName: '', searchCategory: '', page: 1, userSearchName: '', userPage: 1, orderStatus: '', orderPage: 1, name: '', description: '', price: 0, stock: 0, category: '', categoryId: '', newCategory: '', imageUrl: ''}">
 
   <header class="mb-8 flex flex-col gap-4 border-b border-white/10 pb-6 sm:flex-row sm:items-end sm:justify-between">
     <div>
@@ -52,8 +52,15 @@
 
         <div>
           <label for="product-category" class="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-400">Categoría</label>
-          <input id="product-category" data-bind:category type="text" placeholder="periféricos"
-                 class="w-full rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20">
+          <select id="product-category" data-bind:categoryId
+                  class="w-full rounded-lg border border-white/10 bg-slate-900/70 px-3 py-2.5 text-sm text-white outline-none transition focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20">
+            <option value="0" class="bg-slate-900">Selecciona una categoría…</option>
+            {{range .Categories}}
+            <option value="{{.ID}}" class="bg-slate-900">{{.Name}}</option>
+            {{end}}
+          </select>
+          <input id="product-new-category" data-bind:newCategory type="text" placeholder="O crea una nueva categoría…"
+                 class="mt-2 w-full rounded-lg border border-dashed border-white/15 bg-slate-900/50 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20">
         </div>
 
         <div>
@@ -96,10 +103,13 @@
                    class="w-full rounded-lg border border-white/10 bg-white/[0.04] py-2.5 pl-9 pr-3 text-sm text-white placeholder-slate-500 outline-none transition focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20">
           </div>
           <div class="relative">
-            <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">⌕</span>
-            <input data-bind:searchCategory data-on:input__debounce.300ms="@get('/ui/products')"
-                   type="search" placeholder="Filtrar por categoría…"
-                   class="w-full rounded-lg border border-white/10 bg-white/[0.04] py-2.5 pl-9 pr-3 text-sm text-white placeholder-slate-500 outline-none transition focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20">
+            <select data-bind:searchCategory data-on:change="@get('/ui/products')"
+                    class="w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none transition focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20">
+              <option value="" class="bg-slate-900">Todas las categorías</option>
+              {{range .Categories}}
+              <option value="{{.ID}}" class="bg-slate-900">{{.Name}}</option>
+              {{end}}
+            </select>
           </div>
         </div>
         {{template "partials/product_count" .}}

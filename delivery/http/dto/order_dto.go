@@ -42,6 +42,22 @@ type CheckoutResponse struct {
 	Status  string  `json:"status"`
 }
 
+// CartValidationRequest body para validar operaciones de carrito.
+type CartValidationRequest struct {
+	ProductID       uint `json:"product_id"`
+	Quantity        int  `json:"quantity"`
+	CurrentQuantity int  `json:"current_quantity"`
+}
+
+// CartValidationResponse confirma que la operación del carrito es válida.
+type CartValidationResponse struct {
+	OK             bool   `json:"ok"`
+	ProductID      uint   `json:"product_id"`
+	CartQuantity   int    `json:"cart_quantity"`
+	AvailableStock int    `json:"available_stock"`
+	Message        string `json:"message,omitempty"`
+}
+
 // OrderListResponse lista paginada de órdenes.
 // @Description Órdenes registradas con filtro por estado
 type OrderListResponse struct {

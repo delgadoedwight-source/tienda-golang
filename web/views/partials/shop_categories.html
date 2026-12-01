@@ -1,10 +1,10 @@
 <div class="relative">
   <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 fc-muted"><i class="ti ti-category"></i></span>
-  <select data-bind:category data-on:change="@get('/shop/products')"
+  <select data-bind:categoryId data-on:change="@get('/shop/products')"
           class="w-full appearance-none rounded-xl border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-400">
-    <option value="">Todas las categorías</option>
+    <option value="0">Todas las categorías</option>
     {{range .Categories}}
-    <option value="{{.}}" {{if eq . $.Category}}selected{{end}}>{{.}}</option>
+    <option value="{{.ID}}" {{if eq .ID $.CategoryID}}selected{{end}}>{{.Name}}</option>
     {{end}}
   </select>
 </div>

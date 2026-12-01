@@ -114,6 +114,18 @@ JWT (`user_id`, `email`, `role`) y se guarda en la cookie `access_token`.
 | PUT    | `/api/v1/products/:id`| Actualizar producto            | Admin |
 | DELETE | `/api/v1/products/:id`| Eliminar producto              | Admin |
 
+Los productos guardan su categoría en una tabla independiente (`categories`) y
+exponen `category_id`, `category` (nombre) y `category_slug`. Al crear o
+actualizar se acepta `category_id` de una categoría existente o `category` con
+el nombre para crearla si no existe.
+
+### Categorías
+
+| Método | Ruta                        | Descripción                   | Auth  |
+|--------|-----------------------------|-------------------------------|-------|
+| GET    | `/api/v1/categories`        | Listar categorías             | No    |
+| POST   | `/api/v1/categories`        | Crear categoría por nombre    | Admin |
+
 ### Órdenes
 
 | Método | Ruta                        | Descripción                        | Auth |
@@ -152,8 +164,14 @@ hero, grid de productos, filtro por nombre/categoría y botón **"Cargar más pr
 |--------|-------------------------|--------------------------------------------------|-------|
 | GET    | `/`                     | Redirige a la tienda (`/shop`)                   | No    |
 | GET    | `/shop`                 | Portada con catálogo y categorías                | No    |
+| GET    | `/shop/category/:slug`  | Catálogo filtrado por categoría                  | No    |
+| GET    | `/shop/category/:slug/products` | Filtra el catálogo de la categoría (SSE) | No   |
+| GET    | `/shop/category/:slug/products/more` | Siguiente página de la categoría (SSE) | No |
 | GET    | `/shop/products`        | Filtra el catálogo y reinicia la paginación (SSE) | No    |
 | GET    | `/shop/products/more`   | Siguiente página del catálogo (SSE)              | No    |
+| GET    | `/shop/cart`            | Vista del carrito                                | No    |
+| POST   | `/shop/cart/items`      | Valida stock al agregar un ítem (JSON)           | No    |
+| PATCH  | `/shop/cart/items/:id`  | Valida stock al cambiar la cantidad (JSON)       | No    |
 | GET    | `/shop/cart`            | Vista del carrito                                | No    |
 | GET    | `/shop/login`           | Formulario de ingreso                            | No    |
 | POST   | `/shop/login`           | Inicia sesión con cookie `access_token`          | No    |
@@ -165,10 +183,14 @@ hero, grid de productos, filtro por nombre/categoría y botón **"Cargar más pr
 
 El carrito se guarda en `localStorage` del navegador. El JavaScript embebido
 en `web/views/layouts/store.html` mantiene el contador, las cantidades, el
-subtotal y el drawer lateral. Al finalizar la compra envía
+subtotal y el drawer lateral. Cada operación de agregar o cambiar cantidad
+consulta el backend (`/shop/cart/items`) para validar el stock real antes de
+actualizar la interfaz; si el backend responde `409`, se muestra el mensaje y el
+máximo disponible. Al finalizar la compra envía
 `{"items":[{"product_id":1,"quantity":2}]}` a `/shop/checkout`; si la sesión no
 existe, redirige a `/shop/login?next=/shop/cart`. El checkout reutiliza
-`OrderUseCase.Create`, por lo que valida stock y lo descuenta en una transacción.
+`OrderUseCase.Create`, consolida líneas repetidas, valida stock y lo descuenta
+con un `UPDATE` condicional dentro de una transacción para evitar sobreventa.
 
 #### Panel de control (`/ui`)
 

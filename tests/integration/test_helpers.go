@@ -21,6 +21,11 @@ func newTestProductRepo(db *gorm.DB) domain.ProductRepository {
 	return repository.NewProductRepository(db)
 }
 
+// newTestCategoryRepo crea un repositorio de categorías para pruebas.
+func newTestCategoryRepo(db *gorm.DB) domain.CategoryRepository {
+	return repository.NewCategoryRepository(db)
+}
+
 // newTestOrderRepo crea un repositorio de órdenes para pruebas.
 func newTestOrderRepo(db *gorm.DB) domain.OrderRepository {
 	return repository.NewOrderRepository(db)
@@ -37,8 +42,18 @@ func newTestAuthUseCase(userRepo domain.UserRepository, jwtManager *jwt.Manager)
 }
 
 // newTestProductUseCase crea un caso de uso de productos para pruebas.
-func newTestProductUseCase(productRepo domain.ProductRepository) *usecase.ProductUseCase {
-	return usecase.NewProductUseCase(productRepo)
+func newTestProductUseCase(productRepo domain.ProductRepository, categoryRepo domain.CategoryRepository) *usecase.ProductUseCase {
+	return usecase.NewProductUseCase(productRepo, categoryRepo)
+}
+
+// newTestCategoryUseCase crea un caso de uso de categorías para pruebas.
+func newTestCategoryUseCase(categoryRepo domain.CategoryRepository) *usecase.CategoryUseCase {
+	return usecase.NewCategoryUseCase(categoryRepo)
+}
+
+// newTestCartUseCase crea un caso de uso de carrito para pruebas.
+func newTestCartUseCase(productRepo domain.ProductRepository) *usecase.CartUseCase {
+	return usecase.NewCartUseCase(productRepo)
 }
 
 // newTestOrderUseCase crea un caso de uso de órdenes para pruebas.

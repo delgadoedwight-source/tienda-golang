@@ -36,7 +36,7 @@ func (h *ProductHandler) Create(c fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{Error: "invalid request body"})
 	}
 
-	if req.Name == "" || req.Category == "" || req.Price <= 0 || req.Stock < 0 {
+	if req.Name == "" || (req.CategoryID == 0 && req.Category == "") || req.Price <= 0 || req.Stock < 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "validation failed",
 			Message: "name, category are required; price must be > 0; stock must be >= 0",
@@ -79,12 +79,24 @@ func (h *ProductHandler) GetByID(c fiber.Ctx) error {
 //	Responses:
 //	  200: productListResponse
 func (h *ProductHandler) List(c fiber.Ctx) error {
+	categoryID, _ := strconv.ParseUint(c.Query("category_id", "0"), 10, 32)
 	category := c.Query("category")
 
 	page, _ := strconv.Atoi(c.Query("page", "1"))
 	limit, _ := strconv.Atoi(c.Query("limit", "10"))
 
-	response, err := h.productUseCase.List(category, page, limit)
+	var (
+		response *dto.ProductListResponse
+		err      error
+	)
+	if categoryID > 0 {
+		response, err = h.productUseCase.List(uint(categoryID), page, limit)
+	} else if category != "" {
+		// Compatibilidad con filtros antiguos por slug de categoría.
+		response, err = h.productUseCase.ListByCategorySlug(category, page, limit)
+	} else {
+		response, err = h.productUseCase.List(0, page, limit)
+	}
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(dto.ErrorResponse{Error: err.Error()})
 	}
@@ -114,7 +126,7 @@ func (h *ProductHandler) Update(c fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{Error: "invalid request body"})
 	}
 
-	if req.Name == "" || req.Category == "" || req.Price <= 0 || req.Stock < 0 {
+	if req.Name == "" || (req.CategoryID == 0 && req.Category == "") || req.Price <= 0 || req.Stock < 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(dto.ErrorResponse{
 			Error:   "validation failed",
 			Message: "name, category are required; price must be > 0; stock must be >= 0",

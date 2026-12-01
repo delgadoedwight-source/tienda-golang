@@ -20,13 +20,8 @@ func TestUI_OrderStatusModalAndUpdate(t *testing.T) {
 	a.createUser(t, "admin-status@ui.test", entity.RoleAdmin)
 	a.createUser(t, "buyer-status@ui.test", entity.RoleCustomer)
 
-	product := entity.Product{
-		Name:     "Teclado Modal",
-		Price:    12.5,
-		Stock:    10,
-		Category: "perifericos",
-	}
-	require.NoError(t, a.db.Create(&product).Error)
+	category := a.createCategory(t, "perifericos")
+	product := a.createProduct(t, "Teclado Modal", category, 12.5, 10)
 
 	order := entity.Order{
 		UserID: 1,

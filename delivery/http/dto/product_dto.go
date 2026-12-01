@@ -7,20 +7,31 @@ type ProductRequest struct {
 	Description string  `json:"description" validate:"max=2000"`
 	Price       float64 `json:"price" validate:"required,gt=0"`
 	Stock       int     `json:"stock" validate:"required,gte=0"`
-	Category    string  `json:"category" validate:"required"`
+	CategoryID  uint    `json:"category_id"`
+	Category    string  `json:"category"`
 	ImageURL    string  `json:"image_url"`
+}
+
+// CategoryResponse datos de una categoría.
+// @Description Categoría del catálogo
+type CategoryResponse struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
 }
 
 // ProductResponse datos de un producto.
 // @Description Información completa de un producto
 type ProductResponse struct {
-	ID          uint    `json:"id"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	Price       float64 `json:"price"`
-	Stock       int     `json:"stock"`
-	Category    string  `json:"category"`
-	ImageURL    string  `json:"image_url"`
+	ID           uint    `json:"id"`
+	Name         string  `json:"name"`
+	Description  string  `json:"description"`
+	Price        float64 `json:"price"`
+	Stock        int     `json:"stock"`
+	CategoryID   uint    `json:"category_id"`
+	Category     string  `json:"category"`
+	CategorySlug string  `json:"category_slug"`
+	ImageURL     string  `json:"image_url"`
 }
 
 // ImageUploadResponse respuesta tras subir una imagen.

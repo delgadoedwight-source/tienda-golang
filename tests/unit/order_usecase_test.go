@@ -96,7 +96,7 @@ func TestOrderUseCase_Create_InsufficientStock(t *testing.T) {
 
 	assert.Error(t, err)
 	assert.Nil(t, order)
-	assert.Contains(t, err.Error(), "insufficient stock")
+	assert.Contains(t, err.Error(), "stock insuficiente")
 	productRepo.AssertExpectations(t)
 }
 

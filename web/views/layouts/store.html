@@ -17,7 +17,7 @@
     .fc-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
   </style>
 </head>
-<body class="bg-gray-50 text-dark" data-signals="{cartOpen: false}">
+<body class="bg-gray-50 text-dark" data-signals="{cartOpen: false, modalOpen: false}">
   <div class="border-b bg-gray-100 py-2 text-center text-xs fc-muted">
     Envío gratis en compras mayores a $100 · Usa el cupón <strong>FRESHCART</strong>
   </div>
@@ -39,7 +39,6 @@
 
       <div class="flex items-center gap-2 sm:order-3">
         <button type="button" data-cart-open aria-label="Abrir carrito"
-            data-on:click="$modalOpen = true"
                 class="relative flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:border-blue-400">
           <i class="ti ti-shopping-cart text-lg"></i>
           <span data-cart-count class="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-bold text-white">0</span>
@@ -65,12 +64,12 @@
 
   <div data-cart-overlay class="fixed inset-0 z-40 hidden bg-black/40"></div>
 
-  <aside data-cart-drawer data-show="$modalOpen"
+  <aside data-cart-drawer
          class="fixed right-0 top-0 z-50 flex h-full w-full max-w-md translate-x-full flex-col bg-white shadow-2xl transition-transform duration-300">
     <div class="flex items-center justify-between border-b px-5 py-4">
       <h2 class="text-lg font-semibold">Tu carrito</h2>
       <button type="button" data-cart-close aria-label="Cerrar carrito" class="text-2xl leading-none fc-muted">
-        <i class="ti ti-x" data-on:click="$modalOpen = false"></i>
+        <i class="ti ti-x"></i>
       </button>
     </div>
 
@@ -81,6 +80,7 @@
         <span class="text-sm fc-muted">Subtotal</span>
         <strong data-cart-total class="text-xl">$0.00</strong>
       </div>
+      <p data-cart-alert class="hidden mb-3 rounded-lg border px-3 py-2 text-sm"></p>
       <p data-checkout-error class="hidden mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"></p>
       <button type="button" data-checkout disabled class="fc-btn fc-btn-primary w-full justify-center">
         Finalizar compra
@@ -123,6 +123,65 @@
         return Array.prototype.slice.call(document.querySelectorAll(selector));
       }
 
+      function setAlert(message, kind) {
+        all('[data-cart-alert]').forEach(function (el) {
+          el.textContent = message;
+          el.classList.remove('hidden', 'border-rose-200', 'bg-rose-50', 'text-rose-700',
+            'border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+          if (kind === 'success') {
+            el.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+          } else {
+            el.classList.add('border-rose-200', 'bg-rose-50', 'text-rose-700');
+          }
+        });
+      }
+
+      function clearAlert() {
+        all('[data-cart-alert]').forEach(function (el) {
+          el.textContent = '';
+          el.classList.add('hidden');
+        });
+      }
+
+      function showCheckoutError(message) {
+        all('[data-checkout-error]').forEach(function (el) {
+          el.textContent = message;
+          el.classList.remove('hidden');
+        });
+      }
+
+      function clearCheckoutError() {
+        all('[data-checkout-error]').forEach(function (el) {
+          el.textContent = '';
+          el.classList.add('hidden');
+        });
+      }
+
+      // Mantiene los botones "Agregar" sincronizados con el stock y el carrito.
+      function syncAddButtons(items) {
+        const qtyById = {};
+        items.forEach(function (item) { qtyById[item.id] = item.quantity; });
+
+        all('[data-add-to-cart]').forEach(function (button) {
+          const id = Number(button.getAttribute('data-id'));
+          const stock = Number(button.getAttribute('data-stock')) || 0;
+          const inCart = qtyById[id] || 0;
+
+          if (stock <= 0) {
+            button.disabled = true;
+            button.innerHTML = '<i class="ti ti-shopping-cart-plus"></i>Sin stock';
+            return;
+          }
+          if (inCart >= stock) {
+            button.disabled = true;
+            button.innerHTML = '<i class="ti ti-check"></i>Máximo en carrito';
+            return;
+          }
+          button.disabled = false;
+          button.innerHTML = '<i class="ti ti-shopping-cart-plus"></i>Agregar';
+        });
+      }
+
       function renderCart() {
         const items = readCart();
         const count = items.reduce(function (sum, item) { return sum + item.quantity; }, 0);
@@ -139,6 +198,15 @@
           }
 
           container.innerHTML = items.map(function (item) {
+            const stock = item.stock == null ? null : Number(item.stock);
+            const atMax = stock != null && item.quantity >= stock;
+            const incDisabled = atMax ? ' disabled' : '';
+            const maxAttr = stock != null ? ' max="' + stock + '"' : '';
+            const stockLabel = stock != null
+              ? '<p class="text-xs ' + (atMax ? 'text-amber-600' : 'fc-muted') + '">' +
+                  (atMax ? 'Máximo disponible: ' : 'Disponibles: ') + stock + '</p>'
+              : '';
+
             return '<div class="flex gap-3 border-b pb-3">' +
               '<div class="h-16 w-16 flex-none overflow-hidden rounded-lg bg-gray-100">' +
               (item.image ? '<img src="' + escapeHtml(item.image) + '" alt="" class="h-full w-full object-cover">' : '') +
@@ -146,14 +214,19 @@
               '<div class="min-w-0 flex-1">' +
               '<p class="truncate text-sm font-semibold">' + escapeHtml(item.name) + '</p>' +
               '<p class="text-xs fc-muted">' + money(item.price) + ' c/u</p>' +
+              stockLabel +
               '<div class="mt-2 flex items-center gap-2">' +
               '<button type="button" data-cart-dec="' + item.id + '" class="h-7 w-7 rounded border" aria-label="Restar">-</button>' +
-              '<span class="w-6 text-center text-sm">' + item.quantity + '</span>' +
-              '<button type="button" data-cart-inc="' + item.id + '" class="h-7 w-7 rounded border" aria-label="Sumar">+</button>' +
+              '<input type="number" min="1"' + maxAttr + ' value="' + item.quantity +
+              '" data-cart-qty="' + item.id + '" class="h-7 w-14 rounded border text-center text-sm">' +
+              '<button type="button" data-cart-inc="' + item.id + '"' + incDisabled +
+              ' class="h-7 w-7 rounded border disabled:opacity-40" aria-label="Sumar">+</button>' +
               '<button type="button" data-cart-remove="' + item.id + '" class="ml-auto text-xs text-rose-600">Quitar</button>' +
               '</div></div></div>';
           }).join('');
         });
+
+        syncAddButtons(items);
       }
 
       function openCart() {
@@ -170,43 +243,124 @@
         if (overlay) overlay.classList.add('hidden');
       }
 
-      function changeQuantity(id, delta) {
+      // Valida y guarda una cantidad absoluta contra el stock real del backend.
+      async function setQuantity(id, quantity) {
         const items = readCart();
         const target = items.find(function (item) { return item.id === id; });
         if (!target) return;
-        target.quantity += delta;
-        if (target.quantity < 1) {
+
+        if (quantity <= 0) {
           writeCart(items.filter(function (item) { return item.id !== id; }));
           return;
         }
-        writeCart(items);
+
+        const stock = target.stock == null ? null : Number(target.stock);
+        if (stock != null && quantity > stock) {
+          setAlert('Solo hay ' + stock + ' unidades disponibles de ' + target.name + '.', 'error');
+          renderCart();
+          return;
+        }
+
+        try {
+          const response = await fetch('/shop/cart/items/' + id, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ quantity: quantity })
+          });
+          const data = await response.json().catch(function () { return {}; });
+
+          if (!response.ok) {
+            setAlert(data.message || data.error || 'No se pudo actualizar la cantidad.', 'error');
+            if (data.available_stock != null) {
+              target.stock = Number(data.available_stock);
+            }
+            renderCart();
+            return;
+          }
+
+          const fresh = readCart();
+          const saved = fresh.find(function (item) { return item.id === id; });
+          if (saved) {
+            saved.quantity = quantity;
+            if (data.available_stock != null) {
+              saved.stock = Number(data.available_stock);
+            }
+          }
+          writeCart(fresh);
+          clearAlert();
+        } catch (error) {
+          setAlert('No se pudo conectar con el servidor.', 'error');
+          renderCart();
+        }
       }
 
-      function addToCart(button) {
+      function changeQuantity(id, delta) {
+        const target = readCart().find(function (item) { return item.id === id; });
+        if (!target) return;
+        setQuantity(id, target.quantity + delta);
+      }
+
+      async function addToCart(button) {
         const id = Number(button.getAttribute('data-id'));
         if (!id) return;
+
+        const stock = Number(button.getAttribute('data-stock')) || 0;
         const items = readCart();
         const existing = items.find(function (item) { return item.id === id; });
-        if (existing) {
-          existing.quantity += 1;
-        } else {
-          items.push({
-            id: id,
-            name: button.getAttribute('data-name') || 'Producto',
-            price: Number(button.getAttribute('data-price')) || 0,
-            image: button.getAttribute('data-image') || '',
-            quantity: 1
-          });
-        }
-        writeCart(items);
-        openCart();
-      }
+        const current = existing ? existing.quantity : 0;
 
-      function showCheckoutError(message) {
-        all('[data-checkout-error]').forEach(function (el) {
-          el.textContent = message;
-          el.classList.remove('hidden');
-        });
+        if (stock <= 0) {
+          setAlert('Este producto no tiene stock disponible.', 'error');
+          return;
+        }
+        if (current + 1 > stock) {
+          setAlert('Ya tienes el máximo disponible de este producto en el carrito (stock: ' + stock + ').', 'error');
+          syncAddButtons(items);
+          return;
+        }
+
+        button.disabled = true;
+        try {
+          const response = await fetch('/shop/cart/items', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ product_id: id, quantity: 1, current_quantity: current })
+          });
+          const data = await response.json().catch(function () { return {}; });
+
+          if (!response.ok) {
+            setAlert(data.message || data.error || 'No se pudo agregar el producto.', 'error');
+            if (data.available_stock != null) {
+              button.setAttribute('data-stock', String(data.available_stock));
+            }
+            syncAddButtons(readCart());
+            return;
+          }
+
+          const fresh = readCart();
+          const again = fresh.find(function (item) { return item.id === id; });
+          if (again) {
+            again.quantity += 1;
+            if (data.available_stock != null) again.stock = Number(data.available_stock);
+          } else {
+            fresh.push({
+              id: id,
+              name: button.getAttribute('data-name') || 'Producto',
+              price: Number(button.getAttribute('data-price')) || 0,
+              image: button.getAttribute('data-image') || '',
+              stock: data.available_stock != null ? Number(data.available_stock) : stock,
+              quantity: 1
+            });
+          }
+          writeCart(fresh);
+          clearAlert();
+          clearCheckoutError();
+          openCart();
+        } catch (error) {
+          setAlert('No se pudo conectar con el servidor.', 'error');
+        } finally {
+          syncAddButtons(readCart());
+        }
       }
 
       async function checkout() {
@@ -215,6 +369,8 @@
 
         const buttons = all('[data-checkout]');
         buttons.forEach(function (el) { el.disabled = true; });
+        clearCheckoutError();
+        clearAlert();
 
         try {
           const response = await fetch('/shop/checkout', {
@@ -275,6 +431,19 @@
         }
 
         if (target.closest('[data-checkout]')) { checkout(); }
+      });
+
+      document.addEventListener('change', function (event) {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        const id = target.getAttribute('data-cart-qty');
+        if (!id) return;
+        const quantity = parseInt(target.value, 10);
+        if (isNaN(quantity)) {
+          renderCart();
+          return;
+        }
+        setQuantity(Number(id), quantity);
       });
 
       document.addEventListener('DOMContentLoaded', renderCart);

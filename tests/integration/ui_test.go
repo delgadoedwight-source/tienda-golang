@@ -37,9 +37,10 @@ type uiTestApp struct {
 func setupUITestApp(t *testing.T) *uiTestApp {
 	t.Helper()
 
-	db, err := gorm.Open(sqlite.Open("file:uitest?mode=memory&cache=shared"), &gorm.Config{})
+	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_"))
+	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	require.NoError(t, err)
-	require.NoError(t, db.AutoMigrate(&entity.User{}, &entity.Product{}, &entity.Order{}, &entity.OrderItem{}))
+	require.NoError(t, db.AutoMigrate(&entity.User{}, &entity.Category{}, &entity.Product{}, &entity.Order{}, &entity.OrderItem{}))
 	t.Cleanup(func() {
 		sqlDB, dbErr := db.DB()
 		if dbErr == nil {
@@ -49,17 +50,20 @@ func setupUITestApp(t *testing.T) *uiTestApp {
 
 	jwtManager := newTestJWTManager()
 	userRepo := newTestUserRepo(db)
+	categoryRepo := newTestCategoryRepo(db)
 	productRepo := newTestProductRepo(db)
 	orderRepo := newTestOrderRepo(db)
 
 	authUseCase := newTestAuthUseCase(userRepo, jwtManager)
-	productUseCase := newTestProductUseCase(productRepo)
+	categoryUseCase := newTestCategoryUseCase(categoryRepo)
+	productUseCase := newTestProductUseCase(productRepo, categoryRepo)
 	orderUseCase := newTestOrderUseCase(orderRepo, productRepo)
+	cartUseCase := newTestCartUseCase(productRepo)
 
 	uploadConfig := upload.Config{UploadDir: t.TempDir(), BaseURL: ""}
 	views := templatehtml.NewFileSystem(http.FS(web.Views()), ".html")
-	webHandler := handler.NewWebHandler(productUseCase, authUseCase, orderUseCase, uploadConfig, views)
-	storeHandler := handler.NewStoreHandler(productUseCase, authUseCase, orderUseCase, views)
+	webHandler := handler.NewWebHandler(productUseCase, categoryUseCase, authUseCase, orderUseCase, uploadConfig, views)
+	storeHandler := handler.NewStoreHandler(productUseCase, categoryUseCase, authUseCase, orderUseCase, cartUseCase, views)
 
 	app := fiber.New(fiber.Config{Views: views})
 
@@ -68,7 +72,12 @@ func setupUITestApp(t *testing.T) *uiTestApp {
 	shop.Get("/", storeHandler.Home)
 	shop.Get("/products", storeHandler.Products)
 	shop.Get("/products/more", storeHandler.ProductsMore)
+	shop.Get("/category/:slug", storeHandler.CategoryPage)
+	shop.Get("/category/:slug/products", storeHandler.CategoryProducts)
+	shop.Get("/category/:slug/products/more", storeHandler.CategoryProductsMore)
 	shop.Get("/cart", storeHandler.CartPage)
+	shop.Post("/cart/items", storeHandler.AddCartItem)
+	shop.Patch("/cart/items/:id", storeHandler.UpdateCartItem)
 	shop.Get("/login", storeHandler.LoginPage)
 	shop.Post("/login", storeHandler.Login)
 	shop.Get("/register", storeHandler.RegisterPage)
@@ -111,6 +120,28 @@ func (a *uiTestApp) createUser(t *testing.T, email, role string) {
 	if role == entity.RoleAdmin {
 		require.NoError(t, a.db.Model(&entity.User{}).Where("email = ?", email).Update("role", role).Error)
 	}
+}
+
+// createCategory crea una categoría de prueba.
+func (a *uiTestApp) createCategory(t *testing.T, name string) *entity.Category {
+	t.Helper()
+	category := &entity.Category{Name: name, Slug: entity.Slugify(name)}
+	require.NoError(t, a.db.Create(category).Error)
+	return category
+}
+
+// createProduct crea un producto de prueba asociado a una categoría.
+func (a *uiTestApp) createProduct(t *testing.T, name string, category *entity.Category, price float64, stock int) *entity.Product {
+	t.Helper()
+	product := &entity.Product{
+		Name:       name,
+		CategoryID: category.ID,
+		Category:   category.Name,
+		Price:      price,
+		Stock:      stock,
+	}
+	require.NoError(t, a.db.Create(product).Error)
+	return product
 }
 
 // loginWeb autentica al usuario en el panel y retorna la cookie de sesión.
@@ -240,8 +271,11 @@ func TestUI_LoginAndProductFlow(t *testing.T) {
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	assert.Contains(t, readBody(t, resp), "Teclado UI")
 
-	// Filtro del catálogo por categoría
-	resp = a.doUIRequest(t, http.MethodGet, `/ui/products?datastar={"searchName":"","searchCategory":"perifericos"}`, nil, cookie)
+	// Filtro del catálogo por categoría (el panel usa el ID de la categoría).
+	var category entity.Category
+	require.NoError(t, a.db.Where("slug = ?", "perifericos").First(&category).Error)
+	resp = a.doUIRequest(t, http.MethodGet,
+		fmt.Sprintf(`/ui/products?datastar={"searchName":"","searchCategory":"%d"}`, category.ID), nil, cookie)
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 	assert.Contains(t, readBody(t, resp), "Teclado UI")
 }
@@ -251,16 +285,16 @@ func TestUI_FilterByNameAndCategory(t *testing.T) {
 	a := setupUITestApp(t)
 	a.createUser(t, "admin-filter@ui.test", entity.RoleAdmin)
 
-	products := []entity.Product{
-		{Name: "Teclado mecánico", Category: "perifericos", Price: 49.99, Stock: 3},
-		{Name: "Teclado inalámbrico", Category: "perifericos", Price: 59.99, Stock: 4},
-		{Name: "Monitor 4K", Category: "pantallas", Price: 299.99, Stock: 2},
-	}
-	require.NoError(t, a.db.Create(&products).Error)
+	perifericos := a.createCategory(t, "perifericos")
+	pantallas := a.createCategory(t, "pantallas")
+	a.createProduct(t, "Teclado mecánico", perifericos, 49.99, 3)
+	a.createProduct(t, "Teclado inalámbrico", perifericos, 59.99, 4)
+	a.createProduct(t, "Monitor 4K", pantallas, 299.99, 2)
 
 	cookie := a.loginWeb(t, "admin-filter@ui.test")
 
-	resp := a.doUIRequest(t, http.MethodGet, `/ui/products?datastar={"searchName":"teclado","searchCategory":"perifericos"}`, nil, cookie)
+	resp := a.doUIRequest(t, http.MethodGet,
+		fmt.Sprintf(`/ui/products?datastar={"searchName":"teclado","searchCategory":"%d"}`, perifericos.ID), nil, cookie)
 	require.Equal(t, fiber.StatusOK, resp.StatusCode)
 
 	body := readBody(t, resp)
@@ -274,13 +308,9 @@ func TestUI_LoadMorePagination(t *testing.T) {
 	a := setupUITestApp(t)
 	a.createUser(t, "admin-page@ui.test", entity.RoleAdmin)
 
+	paginacion := a.createCategory(t, "paginacion")
 	for i := 1; i <= 8; i++ {
-		require.NoError(t, a.db.Create(&entity.Product{
-			Name:     fmt.Sprintf("Producto %d", i),
-			Category: "paginacion",
-			Price:    float64(i) * 10,
-			Stock:    i,
-		}).Error)
+		a.createProduct(t, fmt.Sprintf("Producto %d", i), paginacion, float64(i)*10, i)
 	}
 
 	cookie := a.loginWeb(t, "admin-page@ui.test")

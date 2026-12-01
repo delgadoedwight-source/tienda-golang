@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/cleanarch/ecommerce-api/entity"
@@ -56,12 +57,76 @@ func Connect(cfg Config) (*gorm.DB, error) {
 
 // migrate crea/actualiza las tablas según las entidades definidas.
 func migrate(db *gorm.DB) error {
-	return db.AutoMigrate(
+	if err := db.AutoMigrate(
 		&entity.User{},
+		&entity.Category{},
 		&entity.Product{},
 		&entity.Order{},
 		&entity.OrderItem{},
-	)
+	); err != nil {
+		return err
+	}
+	return backfillProductCategories(db)
+}
+
+// backfillProductCategories migra datos antiguos donde products.category era string.
+func backfillProductCategories(db *gorm.DB) error {
+	if !db.Migrator().HasColumn(&entity.Product{}, "category") {
+		// BD nueva o ya normalizada; asegurar que productos tengan categoría.
+		return ensureDefaultCategory(db)
+	}
+
+	type row struct {
+		Category string
+	}
+	var rows []row
+	if err := db.Raw("SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND TRIM(category) <> ''").Scan(&rows).Error; err != nil {
+		return err
+	}
+
+	for _, r := range rows {
+		name := strings.TrimSpace(r.Category)
+		if name == "" {
+			continue
+		}
+		slug := entity.Slugify(name)
+		cat := entity.Category{Name: name, Slug: slug}
+		if err := db.Where("LOWER(name) = ?", strings.ToLower(name)).FirstOrCreate(&cat, entity.Category{Name: name, Slug: slug}).Error; err != nil {
+			return err
+		}
+		if err := db.Exec("UPDATE products SET category_id = ?, category = ? WHERE (category_id IS NULL OR category_id = 0) AND LOWER(category) = ?", cat.ID, cat.Name, strings.ToLower(name)).Error; err != nil {
+			return err
+		}
+	}
+
+	if err := ensureDefaultCategory(db); err != nil {
+		return err
+	}
+
+	// Sincronizar nombre/slug en productos ya asignados.
+	return db.Exec(`
+		UPDATE products
+		SET category = (
+			SELECT categories.name FROM categories WHERE categories.id = products.category_id
+		)
+		WHERE category_id IS NOT NULL AND category_id <> 0
+		  AND EXISTS (SELECT 1 FROM categories WHERE categories.id = products.category_id)
+	`).Error
+}
+
+func ensureDefaultCategory(db *gorm.DB) error {
+	var count int64
+	if err := db.Model(&entity.Product{}).Where("category_id IS NULL OR category_id = 0").Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return nil
+	}
+	cat := entity.Category{Name: "General", Slug: "general"}
+	if err := db.Where("slug = ?", cat.Slug).FirstOrCreate(&cat).Error; err != nil {
+		return err
+	}
+	return db.Exec("UPDATE products SET category_id = ?, category = ? WHERE category_id IS NULL OR category_id = 0", cat.ID, cat.Name).Error
 }
 
 // LoadConfigFromEnv construye la configuración de BD desde variables de entorno.

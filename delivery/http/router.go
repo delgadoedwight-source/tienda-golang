@@ -11,15 +11,16 @@ import (
 
 // Router configura todas las rutas de la API.
 type Router struct {
-	app            *fiber.App
-	authHandler    *handler.AuthHandler
-	productHandler *handler.ProductHandler
-	orderHandler   *handler.OrderHandler
-	uploadHandler  *handler.UploadHandler
-	webHandler     *handler.WebHandler
-	storeHandler   *handler.StoreHandler
-	googleHandler  *handler.GoogleAuthHandler
-	jwtManager     *jwt.Manager
+	app             *fiber.App
+	authHandler     *handler.AuthHandler
+	productHandler  *handler.ProductHandler
+	categoryHandler *handler.CategoryHandler
+	orderHandler    *handler.OrderHandler
+	uploadHandler   *handler.UploadHandler
+	webHandler      *handler.WebHandler
+	storeHandler    *handler.StoreHandler
+	googleHandler   *handler.GoogleAuthHandler
+	jwtManager      *jwt.Manager
 }
 
 // NewRouter crea y configura el enrutador con todas las dependencias.
@@ -27,6 +28,7 @@ func NewRouter(
 	views fiber.Views,
 	authHandler *handler.AuthHandler,
 	productHandler *handler.ProductHandler,
+	categoryHandler *handler.CategoryHandler,
 	orderHandler *handler.OrderHandler,
 	uploadHandler *handler.UploadHandler,
 	webHandler *handler.WebHandler,
@@ -35,15 +37,16 @@ func NewRouter(
 	jwtManager *jwt.Manager,
 ) *Router {
 	return &Router{
-		app:            fiber.New(fiber.Config{Views: views}),
-		authHandler:    authHandler,
-		productHandler: productHandler,
-		orderHandler:   orderHandler,
-		uploadHandler:  uploadHandler,
-		webHandler:     webHandler,
-		storeHandler:   storeHandler,
-		googleHandler:  googleHandler,
-		jwtManager:     jwtManager,
+		app:             fiber.New(fiber.Config{Views: views}),
+		authHandler:     authHandler,
+		productHandler:  productHandler,
+		categoryHandler: categoryHandler,
+		orderHandler:    orderHandler,
+		uploadHandler:   uploadHandler,
+		webHandler:      webHandler,
+		storeHandler:    storeHandler,
+		googleHandler:   googleHandler,
+		jwtManager:      jwtManager,
 	}
 }
 
@@ -89,10 +92,15 @@ func (r *Router) RegisterRoutes() {
 		rootAuth.Get("/google/callback", r.googleHandler.Callback)
 	}
 
-	// Rutas públicas de productos (lectura) con rate limiting por ruta
+	// Rutas públicas de productos y categorías (lectura)
 	productsPublic := api.Group("/products", middleware.RouteRateLimit(60))
 	productsPublic.Get("/", r.productHandler.List)
 	productsPublic.Get("/:id", r.productHandler.GetByID)
+
+	categoriesPublic := api.Group("/categories", middleware.RouteRateLimit(60))
+	if r.categoryHandler != nil {
+		categoriesPublic.Get("/", r.categoryHandler.List)
+	}
 
 	// Rutas protegidas
 	protected := api.Group("", middleware.AuthMiddleware(r.jwtManager))
@@ -104,6 +112,9 @@ func (r *Router) RegisterRoutes() {
 	admin.Delete("/:id", r.productHandler.Delete)
 	if r.uploadHandler != nil {
 		admin.Post("/upload-image", r.uploadHandler.UploadProductImage)
+	}
+	if r.categoryHandler != nil {
+		protected.Post("/categories", middleware.AdminOnly(), r.categoryHandler.Create)
 	}
 
 	// Órdenes: requieren autenticación
@@ -164,7 +175,12 @@ func (r *Router) registerStoreRoutes() {
 	shop.Get("/", r.storeHandler.Home)
 	shop.Get("/products", r.storeHandler.Products)
 	shop.Get("/products/more", r.storeHandler.ProductsMore)
+	shop.Get("/category/:slug", r.storeHandler.CategoryPage)
+	shop.Get("/category/:slug/products", r.storeHandler.CategoryProducts)
+	shop.Get("/category/:slug/products/more", r.storeHandler.CategoryProductsMore)
 	shop.Get("/cart", r.storeHandler.CartPage)
+	shop.Post("/cart/items", r.storeHandler.AddCartItem)
+	shop.Patch("/cart/items/:id", r.storeHandler.UpdateCartItem)
 	shop.Get("/login", r.storeHandler.LoginPage)
 	shop.Post("/login", r.storeHandler.Login)
 	shop.Get("/register", r.storeHandler.RegisterPage)
