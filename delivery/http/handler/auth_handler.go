@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"errors"
+	"strconv"
+
 	"github.com/cleanarch/ecommerce-api/delivery/http/dto"
 	"github.com/cleanarch/ecommerce-api/usecase"
 	"github.com/gofiber/fiber/v3"
@@ -69,6 +72,19 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 
 	response, err := h.authUseCase.Login(&req)
 	if err != nil {
+		var locked *usecase.AccountLockedError
+		if errors.As(err, &locked) {
+			retryAfter := int(locked.RetryAfter.Seconds())
+			if retryAfter < 1 {
+				retryAfter = 1
+			}
+			c.Set(fiber.HeaderRetryAfter, strconv.Itoa(retryAfter))
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error":       "account locked",
+				"message":     "account locked, try again later",
+				"retry_after": retryAfter,
+			})
+		}
 		return c.Status(fiber.StatusUnauthorized).JSON(dto.ErrorResponse{Error: err.Error()})
 	}
 

@@ -65,8 +65,15 @@ func setupTestApp(db *gorm.DB) *fiber.App {
 
 	// Handlers reales
 	authHandler := newTestAuthHandler(authUseCase)
+	googleHandler := newTestGoogleAuthHandler(authUseCase)
 	productHandler := newTestProductHandler(productUseCase)
 	orderHandler := newTestOrderHandler(orderUseCase)
+
+	// Alias de autenticación híbrida en la raíz
+	app.Post("/auth/register", authHandler.Register)
+	app.Post("/auth/login", authHandler.Login)
+	app.Get("/auth/google/login", googleHandler.Login)
+	app.Get("/auth/google/callback", googleHandler.Callback)
 
 	// Rutas
 	api := app.Group("/api/v1")
@@ -293,6 +300,82 @@ func (s *IntegrationSuite) getAuthToken() string {
 
 	loginResp := decodeJSON[dto.LoginResponse](s, resp)
 	return loginResp.Token
+}
+
+// TestAuthAliasRegisterAndLogin prueba los endpoints /auth de la raíz.
+func (s *IntegrationSuite) TestAuthAliasRegisterAndLogin() {
+	email := fmt.Sprintf("alias-%d@test.com", time.Now().UnixNano())
+
+	body, _ := json.Marshal(dto.RegisterRequest{
+		Name:     "Alias User",
+		Email:    email,
+		Password: "password123",
+	})
+	resp := s.doRequest("POST", "/auth/register", body, "")
+	s.Require().Equal(fiber.StatusCreated, resp.StatusCode)
+
+	user := decodeJSON[dto.UserResponse](s, resp)
+	assert.Equal(s.T(), entity.RoleCustomer, user.Role)
+
+	loginBody, _ := json.Marshal(dto.LoginRequest{Email: email, Password: "password123"})
+	resp = s.doRequest("POST", "/auth/login", loginBody, "")
+	assert.Equal(s.T(), fiber.StatusOK, resp.StatusCode)
+
+	loginResp := decodeJSON[dto.LoginResponse](s, resp)
+	assert.NotEmpty(s.T(), loginResp.Token)
+}
+
+// TestLogin_LockoutReturnsTooManyRequests verifica el bloqueo tras tres fallos.
+func (s *IntegrationSuite) TestLogin_LockoutReturnsTooManyRequests() {
+	email := fmt.Sprintf("lockout-%d@test.com", time.Now().UnixNano())
+
+	body, _ := json.Marshal(dto.RegisterRequest{
+		Name:     "Lockout User",
+		Email:    email,
+		Password: "password123",
+	})
+	resp := s.doRequest("POST", "/auth/register", body, "")
+	s.Require().Equal(fiber.StatusCreated, resp.StatusCode)
+
+	loginBody, _ := json.Marshal(dto.LoginRequest{Email: email, Password: "wrong-password"})
+	for i := 0; i < 3; i++ {
+		resp = s.doRequest("POST", "/auth/login", loginBody, "")
+		assert.Equal(s.T(), fiber.StatusUnauthorized, resp.StatusCode)
+	}
+
+	resp = s.doRequest("POST", "/auth/login", loginBody, "")
+	assert.Equal(s.T(), fiber.StatusTooManyRequests, resp.StatusCode)
+	assert.NotEmpty(s.T(), resp.Header.Get("Retry-After"))
+
+	payload := decodeJSON[map[string]any](s, resp)
+	assert.Equal(s.T(), "account locked", payload["error"])
+	assert.NotNil(s.T(), payload["retry_after"])
+}
+
+// TestGoogleLogin_RedirectsWithStateCookie comprueba el inicio del flujo OAuth.
+func (s *IntegrationSuite) TestGoogleLogin_RedirectsWithStateCookie() {
+	resp := s.doRequest("GET", "/auth/google/login", nil, "")
+	assert.Equal(s.T(), fiber.StatusSeeOther, resp.StatusCode)
+	assert.Contains(s.T(), resp.Header.Get("Location"), "accounts.google.com")
+
+	var stateCookie *http.Cookie
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "oauth_state" {
+			stateCookie = cookie
+			break
+		}
+	}
+
+	if assert.NotNil(s.T(), stateCookie) {
+		assert.True(s.T(), stateCookie.HttpOnly)
+		assert.NotEmpty(s.T(), stateCookie.Value)
+	}
+}
+
+// TestGoogleCallback_RejectsInvalidState valida la protección CSRF.
+func (s *IntegrationSuite) TestGoogleCallback_RejectsInvalidState() {
+	resp := s.doRequest("GET", "/auth/google/callback?state=invalid&code=test", nil, "")
+	assert.Equal(s.T(), fiber.StatusBadRequest, resp.StatusCode)
 }
 
 // TestIntegrationSuite ejecuta la suite de pruebas de integración.

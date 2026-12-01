@@ -1,7 +1,9 @@
 package unit
 
 import (
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/cleanarch/ecommerce-api/delivery/http/dto"
 	"github.com/cleanarch/ecommerce-api/domain"
@@ -20,6 +22,11 @@ type mockUserRepo struct {
 }
 
 func (m *mockUserRepo) Create(user *entity.User) error {
+	args := m.Called(user)
+	return args.Error(0)
+}
+
+func (m *mockUserRepo) Update(user *entity.User) error {
 	args := m.Called(user)
 	return args.Error(0)
 }
@@ -192,5 +199,207 @@ func TestAuthUseCase_ListUsers_DefaultsPagination(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, 1, response.Page)
 	assert.Equal(t, 10, response.Limit)
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_Register_UsesBcryptCost12(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager)
+
+	req := &dto.RegisterRequest{
+		Name:     "Test User",
+		Email:    "cost@example.com",
+		Password: "password123",
+	}
+
+	var created *entity.User
+	repo.On("FindByEmail", req.Email).Return(nil, gorm.ErrRecordNotFound)
+	repo.On("Create", mock.Anything).Run(func(args mock.Arguments) {
+		created = args.Get(0).(*entity.User)
+	}).Return(nil)
+
+	_, err := uc.Register(req)
+
+	assert.NoError(t, err)
+	if assert.NotNil(t, created) {
+		cost, err := bcrypt.Cost([]byte(created.Password))
+		assert.NoError(t, err)
+		assert.Equal(t, 12, cost)
+	}
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_Login_LocksAfterThreeFailures(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager)
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-password"), bcrypt.MinCost)
+	stored := &entity.User{
+		ID:       7,
+		Email:    "locked@example.com",
+		Password: string(hash),
+		Role:     entity.RoleCustomer,
+	}
+
+	repo.On("FindByEmail", stored.Email).Return(stored, nil)
+	repo.On("Update", mock.Anything).Return(nil)
+
+	req := &dto.LoginRequest{Email: stored.Email, Password: "wrong-password"}
+
+	for i := 0; i < 3; i++ {
+		_, err := uc.Login(req)
+		assert.ErrorIs(t, err, usecase.ErrInvalidCredentials)
+	}
+
+	assert.Equal(t, 3, stored.FailedLoginAttempts)
+	if assert.NotNil(t, stored.LockedUntil) {
+		assert.True(t, stored.LockedUntil.After(time.Now()))
+	}
+
+	// El cuarto intento debe responder bloqueado sin evaluar la contraseña.
+	_, err := uc.Login(req)
+	var locked *usecase.AccountLockedError
+	assert.True(t, errors.As(err, &locked))
+	if assert.NotNil(t, locked) {
+		assert.Greater(t, locked.RetryAfter, 4*time.Minute)
+		assert.LessOrEqual(t, locked.RetryAfter, 5*time.Minute)
+	}
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_Login_ResetsAttemptsOnSuccess(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager)
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-password"), bcrypt.MinCost)
+	stored := &entity.User{
+		ID:                  8,
+		Email:               "reset@example.com",
+		Password:            string(hash),
+		Role:                entity.RoleCustomer,
+		FailedLoginAttempts: 2,
+	}
+
+	repo.On("FindByEmail", stored.Email).Return(stored, nil)
+	repo.On("Update", stored).Return(nil)
+
+	response, err := uc.Login(&dto.LoginRequest{
+		Email:    stored.Email,
+		Password: "correct-password",
+	})
+
+	assert.NoError(t, err)
+	assert.NotNil(t, response)
+	assert.Equal(t, 0, stored.FailedLoginAttempts)
+	assert.Nil(t, stored.LockedUntil)
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_Login_ClearsExpiredLock(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager)
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-password"), bcrypt.MinCost)
+	expired := time.Now().Add(-time.Minute)
+	stored := &entity.User{
+		ID:                  9,
+		Email:               "expired@example.com",
+		Password:            string(hash),
+		Role:                entity.RoleCustomer,
+		FailedLoginAttempts: 3,
+		LockedUntil:         &expired,
+	}
+
+	repo.On("FindByEmail", stored.Email).Return(stored, nil)
+	repo.On("Update", stored).Return(nil)
+
+	response, err := uc.Login(&dto.LoginRequest{
+		Email:    stored.Email,
+		Password: "correct-password",
+	})
+
+	assert.NoError(t, err)
+	assert.NotNil(t, response)
+	assert.Equal(t, 0, stored.FailedLoginAttempts)
+	assert.Nil(t, stored.LockedUntil)
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_LoginWithGoogle_CreatesCustomer(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager)
+
+	email := "google-user@example.com"
+	repo.On("FindByEmail", email).Return(nil, gorm.ErrRecordNotFound)
+	repo.On("Create", mock.MatchedBy(func(u *entity.User) bool {
+		return u.Email == email && u.Name == "Google User" && u.Role == entity.RoleCustomer && u.Password != ""
+	})).Run(func(args mock.Arguments) {
+		args.Get(0).(*entity.User).ID = 12
+	}).Return(nil)
+
+	response, err := uc.LoginWithGoogle("Google-User@Example.com", "Google User")
+
+	assert.NoError(t, err)
+	if assert.NotNil(t, response) {
+		assert.Equal(t, entity.RoleCustomer, response.User.Role)
+		claims, err := jwtManager.Validate(response.Token)
+		assert.NoError(t, err)
+		assert.Equal(t, uint(12), claims.UserID)
+		assert.Equal(t, entity.RoleCustomer, claims.Role)
+	}
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_LoginWithGoogle_AdminEmailGetsAdmin(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager, " Admin@Example.com ")
+
+	email := "admin@example.com"
+	repo.On("FindByEmail", email).Return(nil, gorm.ErrRecordNotFound)
+	repo.On("Create", mock.MatchedBy(func(u *entity.User) bool {
+		return u.Email == email && u.Role == entity.RoleAdmin
+	})).Run(func(args mock.Arguments) {
+		args.Get(0).(*entity.User).ID = 13
+	}).Return(nil)
+
+	response, err := uc.LoginWithGoogle(email, "Admin")
+
+	assert.NoError(t, err)
+	if assert.NotNil(t, response) {
+		assert.Equal(t, entity.RoleAdmin, response.User.Role)
+	}
+	repo.AssertExpectations(t)
+}
+
+func TestAuthUseCase_LoginWithGoogle_PromotesExistingUser(t *testing.T) {
+	repo := new(mockUserRepo)
+	jwtManager := jwt.NewManager("test-secret", 24)
+	uc := usecase.NewAuthUseCase(repo, jwtManager, "boss@example.com")
+
+	stored := &entity.User{
+		ID:    14,
+		Name:  "Old Name",
+		Email: "boss@example.com",
+		Role:  entity.RoleCustomer,
+	}
+
+	repo.On("FindByEmail", stored.Email).Return(stored, nil)
+	repo.On("Update", stored).Return(nil)
+
+	response, err := uc.LoginWithGoogle(stored.Email, "New Name")
+
+	assert.NoError(t, err)
+	assert.Equal(t, "New Name", stored.Name)
+	assert.Equal(t, entity.RoleAdmin, stored.Role)
+	if assert.NotNil(t, response) {
+		assert.Equal(t, entity.RoleAdmin, response.User.Role)
+	}
+	repo.AssertNotCalled(t, "Create", mock.Anything)
 	repo.AssertExpectations(t)
 }

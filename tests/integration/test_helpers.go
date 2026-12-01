@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"github.com/cleanarch/ecommerce-api/config"
 	"github.com/cleanarch/ecommerce-api/delivery/http/handler"
 	"github.com/cleanarch/ecommerce-api/domain"
 	"github.com/cleanarch/ecommerce-api/pkg/jwt"
@@ -48,6 +49,16 @@ func newTestOrderUseCase(orderRepo domain.OrderRepository, productRepo domain.Pr
 // newTestAuthHandler crea un handler de autenticación para pruebas.
 func newTestAuthHandler(authUseCase *usecase.AuthUseCase) *handler.AuthHandler {
 	return handler.NewAuthHandler(authUseCase)
+}
+
+// newTestGoogleAuthHandler crea un handler de Google OAuth para pruebas.
+func newTestGoogleAuthHandler(authUseCase *usecase.AuthUseCase) *handler.GoogleAuthHandler {
+	return handler.NewGoogleAuthHandler(config.GoogleOAuthConfig{
+		ClientID:     "test-client-id",
+		ClientSecret: "test-client-secret",
+		RedirectURL:  "http://localhost/auth/google/callback",
+		UserInfoURL:  "http://localhost/userinfo",
+	}, authUseCase, "test")
 }
 
 // newTestProductHandler crea un handler de productos para pruebas.

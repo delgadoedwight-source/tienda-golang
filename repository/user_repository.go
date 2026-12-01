@@ -22,6 +22,12 @@ func (r *userRepository) Create(user *entity.User) error {
 	return r.db.Create(user).Error
 }
 
+// Update persiste los cambios de un usuario existente (por ejemplo, el
+// contador de intentos fallidos y la fecha de bloqueo).
+func (r *userRepository) Update(user *entity.User) error {
+	return r.db.Save(user).Error
+}
+
 func (r *userRepository) FindByEmail(email string) (*entity.User, error) {
 	var user entity.User
 	if err := r.db.Where("email = ?", email).First(&user).Error; err != nil {

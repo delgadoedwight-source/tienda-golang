@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -16,6 +17,14 @@ type Auth0Config struct {
 	JWKSURL  string
 }
 
+// GoogleOAuthConfig contiene las credenciales y endpoints de Google OAuth 2.0.
+type GoogleOAuthConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+	UserInfoURL  string
+}
+
 // Config centraliza toda la configuración de la aplicación.
 type Config struct {
 	AppPort          string
@@ -24,6 +33,8 @@ type Config struct {
 	JWTSecret        string
 	JWTExpirationHrs int
 	Auth0            Auth0Config
+	Google           GoogleOAuthConfig
+	AdminEmails      []string
 }
 
 // DBConfig contiene los parámetros de conexión a la base de datos.
@@ -72,6 +83,13 @@ func Load() *Config {
 			Issuer:   issuer,
 			JWKSURL:  jwksURL,
 		},
+		Google: GoogleOAuthConfig{
+			ClientID:     getEnv("GOOGLE_CLIENT_ID", ""),
+			ClientSecret: getEnv("GOOGLE_CLIENT_SECRET", ""),
+			RedirectURL:  getEnv("GOOGLE_REDIRECT_URL", "http://localhost:3000/auth/google/callback"),
+			UserInfoURL:  getEnv("GOOGLE_USERINFO_URL", "https://www.googleapis.com/oauth2/v2/userinfo"),
+		},
+		AdminEmails: getEnvList("ADMIN_EMAILS"),
 	}
 }
 
@@ -89,4 +107,22 @@ func getEnvAsInt(key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// getEnvList lee una lista separada por comas, normalizando espacios y mayúsculas.
+func getEnvList(key string) []string {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return nil
+	}
+
+	parts := strings.Split(raw, ",")
+	values := make([]string, 0, len(parts))
+	for _, part := range parts {
+		value := strings.ToLower(strings.TrimSpace(part))
+		if value != "" {
+			values = append(values, value)
+		}
+	}
+	return values
 }

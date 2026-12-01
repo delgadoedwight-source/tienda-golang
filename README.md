@@ -82,10 +82,27 @@ La API estará disponible en `http://localhost:3000` y la documentación Swagger
 
 ### Autenticación
 
-| Método | Ruta                    | Descripción              | Auth |
-|--------|-------------------------|--------------------------|------|
-| POST   | `/api/v1/auth/register` | Registrar usuario        | No   |
-| POST   | `/api/v1/auth/login`    | Iniciar sesión           | No   |
+Las rutas `/auth/*` son las de la autenticación híbrida y `/api/v1/auth/*`
+se mantienen como alias compatibles.
+
+| Método | Ruta                       | Descripción                          | Auth |
+|--------|----------------------------|--------------------------------------|------|
+| POST   | `/auth/register`           | Registrar usuario (bcrypt coste 12)  | No   |
+| POST   | `/auth/login`              | Iniciar sesión                       | No   |
+| GET    | `/auth/google/login`       | Inicia el flujo OAuth con Google     | No   |
+| GET    | `/auth/google/callback`    | Callback OAuth y creación de sesión  | No   |
+| POST   | `/api/v1/auth/register`    | Alias del registro                   | No   |
+| POST   | `/api/v1/auth/login`       | Alias del login                      | No   |
+
+El registro crea usuarios con rol `customer`. El login local bloquea la cuenta
+durante 5 minutos tras 3 fallos consecutivos; mientras esté bloqueada responde
+`429 Too Many Requests` con `retry_after` y la cabecera `Retry-After`, sin
+evaluar la contraseña. Un login correcto reinicia el contador.
+
+Google OAuth usa `state` aleatorio en una cookie temporal `HttpOnly` para
+proteger el callback (CSRF). Los emails incluidos en `ADMIN_EMAILS` reciben rol
+`admin`; el resto se registra como `customer`. En ambos casos se emite el mismo
+JWT (`user_id`, `email`, `role`) y se guarda en la cookie `access_token`.
 
 ### Productos
 
@@ -207,6 +224,13 @@ Luego inicia sesión de nuevo en `http://localhost:3000/ui/login` para refrescar
 
 - **Rate limiting**: límite global y por ruta; al excederse se responde JSON con
   status `429` y un mensaje explicativo.
+- **Bloqueo de cuenta**: 3 credenciales incorrectas consecutivas bloquean la
+  cuenta 5 minutos (`locked_until`). Mientras está bloqueada se responde `429`
+  con `retry_after` y `Retry-After`; el login correcto reinicia el contador.
+- **Contraseñas**: bcrypt con coste 12.
+- **Google OAuth**: `state` aleatorio en cookie `HttpOnly` de 5 minutos,
+  scopes `openid`, `userinfo.email` y `userinfo.profile`, y validación de email
+  verificado. Los administradores se definen con `ADMIN_EMAILS`.
 - **Imágenes**: `ImageURL` en el producto y subida multipart PNG/JPG en
   `/ui/upload` y `/api/v1/products/upload-image` (solo administradores).
 - **JWT**: tokens HS256 emitidos por el propio servicio y validación opcional
@@ -248,6 +272,17 @@ curl -X POST http://localhost:3000/api/v1/auth/register \
 curl -X POST http://localhost:3000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"juan@example.com","password":"secret123"}'
+```
+
+Los mismos endpoints están disponibles en `/auth/register` y `/auth/login`.
+
+### Iniciar sesión con Google
+
+Configura `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y registra como redirect URI
+`http://localhost:3000/auth/google/callback`. Después abre en el navegador:
+
+```text
+http://localhost:3000/auth/google/login
 ```
 
 ### Crear producto (requiere token de admin)

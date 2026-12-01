@@ -12,6 +12,7 @@ type UserWithOrderCount struct {
 // El dominio depende de esta abstracción, no de la implementación concreta.
 type UserRepository interface {
 	Create(user *entity.User) error
+	Update(user *entity.User) error
 	FindByEmail(email string) (*entity.User, error)
 	FindByID(id uint) (*entity.User, error)
 	// FindAllWithOrderCount lista usuarios paginados filtrando por nombre e

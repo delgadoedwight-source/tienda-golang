@@ -67,7 +67,7 @@ func main() {
 	orderRepo := repository.NewOrderRepository(db)
 
 	// 5. Inicializar casos de uso (capa de lógica de negocio)
-	authUseCase := usecase.NewAuthUseCase(userRepo, jwtManager)
+	authUseCase := usecase.NewAuthUseCase(userRepo, jwtManager, cfg.AdminEmails...)
 	productUseCase := usecase.NewProductUseCase(productRepo)
 	orderUseCase := usecase.NewOrderUseCase(orderRepo, productRepo)
 
@@ -75,6 +75,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(authUseCase)
 	productHandler := handler.NewProductHandler(productUseCase)
 	orderHandler := handler.NewOrderHandler(orderUseCase)
+	googleHandler := handler.NewGoogleAuthHandler(cfg.Google, authUseCase, cfg.AppEnv)
 
 	uploadConfig := upload.Config{
 		UploadDir: "./uploads",
@@ -96,6 +97,7 @@ func main() {
 		uploadHandler,
 		webHandler,
 		storeHandler,
+		googleHandler,
 		jwtManager,
 	)
 	router.RegisterRoutes()

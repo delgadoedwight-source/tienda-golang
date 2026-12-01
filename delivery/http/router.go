@@ -18,6 +18,7 @@ type Router struct {
 	uploadHandler  *handler.UploadHandler
 	webHandler     *handler.WebHandler
 	storeHandler   *handler.StoreHandler
+	googleHandler  *handler.GoogleAuthHandler
 	jwtManager     *jwt.Manager
 }
 
@@ -30,6 +31,7 @@ func NewRouter(
 	uploadHandler *handler.UploadHandler,
 	webHandler *handler.WebHandler,
 	storeHandler *handler.StoreHandler,
+	googleHandler *handler.GoogleAuthHandler,
 	jwtManager *jwt.Manager,
 ) *Router {
 	return &Router{
@@ -40,6 +42,7 @@ func NewRouter(
 		uploadHandler:  uploadHandler,
 		webHandler:     webHandler,
 		storeHandler:   storeHandler,
+		googleHandler:  googleHandler,
 		jwtManager:     jwtManager,
 	}
 }
@@ -76,6 +79,15 @@ func (r *Router) RegisterRoutes() {
 	auth := api.Group("/auth", middleware.RouteRateLimit(10))
 	auth.Post("/register", r.authHandler.Register)
 	auth.Post("/login", r.authHandler.Login)
+
+	// Alias en la raíz para la autenticación híbrida (/auth/...).
+	rootAuth := r.app.Group("/auth", middleware.RouteRateLimit(10))
+	rootAuth.Post("/register", r.authHandler.Register)
+	rootAuth.Post("/login", r.authHandler.Login)
+	if r.googleHandler != nil {
+		rootAuth.Get("/google/login", r.googleHandler.Login)
+		rootAuth.Get("/google/callback", r.googleHandler.Callback)
+	}
 
 	// Rutas públicas de productos (lectura) con rate limiting por ruta
 	productsPublic := api.Group("/products", middleware.RouteRateLimit(60))
