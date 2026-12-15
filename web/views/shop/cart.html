@@ -1,29 +1,31 @@
 <section>
-  <p class="text-xs font-semibold uppercase tracking-[0.3em] text-blue-600">Checkout</p>
-  <h1 class="mt-2 text-3xl font-semibold">Tu carrito</h1>
-  <p class="mt-2 text-sm fc-muted">Revisa las cantidades antes de finalizar la compra.</p>
+  <p class="auth-eyebrow">Checkout</p>
+  <h1 class="page-title" style="margin-top: 6px;">Tu carrito</h1>
+  <p class="page-sub">Revisa las cantidades antes de finalizar la compra.</p>
 
-  <p data-cart-alert class="hidden mt-4 rounded-lg border px-4 py-3 text-sm"></p>
+  <p data-cart-alert class="alert alert-error hidden" style="margin-top: 20px;"></p>
 
-  <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-    <div class="fc-card p-5">
-      <div data-cart-items class="space-y-4"></div>
+  <div class="cart-grid" style="margin-top: 24px;">
+    <div class="panel">
+      <div data-cart-items class="cart-items"></div>
     </div>
 
-    <aside class="fc-card h-fit p-5">
-      <h2 class="text-lg font-semibold">Resumen</h2>
-      <div class="mt-4 flex items-center justify-between border-t pt-4">
-        <span class="text-sm fc-muted">Subtotal</span>
-        <strong data-cart-total class="text-xl">$0.00</strong>
+    <aside class="panel">
+      <h2 class="summary-title">Resumen</h2>
+      <div class="summary-row">
+        <span style="font-size: 13px; color: var(--gray);">Subtotal</span>
+        <strong data-cart-total>$0.00</strong>
       </div>
-      <p data-checkout-error class="hidden mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"></p>
-      <button type="button" data-checkout disabled class="fc-btn fc-btn-primary mt-4 w-full justify-center py-3">
+      <p data-checkout-error class="alert alert-error hidden" style="margin-top: 12px;"></p>
+      <button type="button" data-checkout disabled class="btn btn-primary btn-block" style="margin-top: 16px;">
         Finalizar compra
       </button>
-      <p class="mt-3 text-center text-xs fc-muted">
+      <p style="margin-top: 12px; text-align: center; font-size: 12px; color: var(--gray);">
         Si aún no inicias sesión, te llevaremos al formulario de ingreso.
       </p>
-      <a href="/shop" class="mt-4 block text-center text-sm text-blue-600">Seguir comprando</a>
+      <a href="/shop" style="display: block; margin-top: 12px; text-align: center; font-size: 13px; color: var(--primary);">
+        Seguir comprando
+      </a>
     </aside>
   </div>
 </section>

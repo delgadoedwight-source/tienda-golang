@@ -1,11 +1,10 @@
-<div id="shop-load-more" class="mt-8 text-center">
+<div id="shop-load-more" class="load-more">
   {{if .HasMore}}
-  <button type="button" data-on:click="@get('{{.MoreURL}}')"
-          class="fc-btn fc-btn-primary px-5 py-3">
-    Cargar más productos
+  <button type="button" data-on:click="@get('{{.MoreURL}}')" class="btn btn-primary">
+    <i class="fas fa-arrow-down"></i> Cargar más productos
   </button>
-  <p class="mt-2 text-xs uppercase tracking-wide fc-muted">Mostrando {{.Shown}} de {{.Total}}</p>
+  <p class="pagination-info">Mostrando {{.Shown}} de {{.Total}}</p>
   {{else}}
-  <p class="text-xs uppercase tracking-wide fc-muted">Mostrando los {{.Total}} productos</p>
+  <p class="pagination-info">Mostrando los {{.Total}} productos</p>
   {{end}}
 </div>

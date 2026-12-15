@@ -1,37 +1,37 @@
-<section class="mx-auto max-w-md">
-  <div class="fc-card p-6 sm:p-8">
-    <p class="text-xs font-semibold uppercase tracking-[0.3em] text-blue-600">Crea tu cuenta</p>
-    <h1 class="mt-2 text-2xl font-semibold">Registrarse</h1>
-    <p class="mt-2 text-sm fc-muted">Guarda tus pedidos y compra más rápido.</p>
+<section class="auth-wrap">
+  <div class="auth-card">
+    <p class="auth-eyebrow">Crea tu cuenta</p>
+    <h1>Registrarse</h1>
+    <p class="auth-sub">Guarda tus pedidos y compra más rápido.</p>
 
     <div id="shop-auth-error"></div>
 
-    <form id="shop-register-form" class="mt-6 space-y-4">
-      <div>
-        <label for="shop-register-name" class="mb-1 block text-sm font-medium">Nombre</label>
+    <form id="shop-register-form" style="margin-top: 20px;">
+      <div class="form-group">
+        <label for="shop-register-name" class="form-label">Nombre</label>
         <input id="shop-register-name" name="name" type="text" required autocomplete="name"
-               class="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-blue-400">
+               class="form-input">
       </div>
-      <div>
-        <label for="shop-register-email" class="mb-1 block text-sm font-medium">Correo electrónico</label>
+      <div class="form-group">
+        <label for="shop-register-email" class="form-label">Correo electrónico</label>
         <input id="shop-register-email" name="email" type="email" required autocomplete="email"
-               class="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-blue-400">
+               class="form-input">
       </div>
-      <div>
-        <label for="shop-register-password" class="mb-1 block text-sm font-medium">Contraseña</label>
+      <div class="form-group">
+        <label for="shop-register-password" class="form-label">Contraseña</label>
         <input id="shop-register-password" name="password" type="password" required minlength="6" autocomplete="new-password"
-               class="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-blue-400">
+               class="form-input">
       </div>
       <input type="hidden" name="next" value="{{.Next}}">
       <button type="button" data-on:click="@post('/shop/register', {contentType: 'form'})"
-              class="fc-btn fc-btn-primary w-full justify-center py-3">
+              class="btn btn-primary btn-block">
         Crear cuenta
       </button>
     </form>
 
-    <p class="mt-5 text-center text-sm fc-muted">
+    <p class="auth-foot">
       ¿Ya tienes cuenta?
-      <a href="/shop/login" class="font-semibold text-blue-600">Ingresa</a>
+      <a href="/shop/login">Ingresa</a>
     </p>
   </div>
 </section>

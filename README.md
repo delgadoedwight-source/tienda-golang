@@ -10,7 +10,7 @@ API REST de e-commerce construida con **Go 1.26**, **Fiber v3** y **GORM**, sigu
 - Relación usuario-órdenes con autorización por roles
 - Base de datos PostgreSQL con migraciones automáticas
 - Documentación OpenAPI 2.0 generada con **go-swagger** y Swagger UI interactiva
-- Interfaz gráfica reactiva con **Fiber HTML templates**, **Datastar** y **TailwindCSS**
+- Interfaz gráfica reactiva con **Fiber HTML templates**, **Datastar**, **TailwindCSS** (panel) y CSS propio estilo **FreshCart** (tienda)
 - Tienda pública estilo **FreshCart**: catálogo filtrable, carga incremental, carrito en `localStorage` y checkout autenticado
 - Rate limiting con respuestas JSON `429`, upload multipart PNG/JPG y validación JWT RS256 vía JWKS (Auth0)
 - Pruebas unitarias y de integración
@@ -150,15 +150,16 @@ a partir de anotaciones en el código (`cmd/api/main.go`, `docs/docs.go` y los h
 ### Interfaz Gráfica
 
 La aplicación incluye una tienda pública y un panel reactivo construidos con
-**Fiber HTML templates** (motor `gofiber/template/html/v3`), **Datastar** (SSE)
-y estilos TailwindCSS/FreshCart. Las plantillas se embeben en el binario
-mediante `embed.FS`.
+**Fiber HTML templates** (motor `gofiber/template/html/v3`) y **Datastar** (SSE).
+El panel usa TailwindCSS; la tienda adopta el CSS propio del template
+[FreshCart](https://github.com/codescandy/freshcart-tailwind-ecommerce-HTML-template).
+Las plantillas se embeben en el binario mediante `embed.FS`.
 
 #### Tienda pública (`/shop`)
 
-La portada usa el estilo del template
-[FreshCart](https://github.com/codescandy/freshcart-tailwind-ecommerce-HTML-template):
-hero, grid de productos, filtro por nombre/categoría y botón **"Cargar más productos"**.
+La portada replica el diseño de FreshCart: top bar, header sticky con buscador,
+hero, promociones, grid de categorías, grid de productos, features y footer.
+Conserva el filtro por nombre/categoría con Datastar y el botón **"Cargar más productos"**.
 
 | Método | Ruta                    | Descripción                                      | Auth  |
 |--------|-------------------------|--------------------------------------------------|-------|
@@ -172,7 +173,6 @@ hero, grid de productos, filtro por nombre/categoría y botón **"Cargar más pr
 | GET    | `/shop/cart`            | Vista del carrito                                | No    |
 | POST   | `/shop/cart/items`      | Valida stock al agregar un ítem (JSON)           | No    |
 | PATCH  | `/shop/cart/items/:id`  | Valida stock al cambiar la cantidad (JSON)       | No    |
-| GET    | `/shop/cart`            | Vista del carrito                                | No    |
 | GET    | `/shop/login`           | Formulario de ingreso                            | No    |
 | POST   | `/shop/login`           | Inicia sesión con cookie `access_token`          | No    |
 | GET    | `/shop/register`        | Formulario de registro                           | No    |

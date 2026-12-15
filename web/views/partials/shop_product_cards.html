@@ -1,40 +1,35 @@
 {{range .Products}}
-<article class="fc-card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-  <div class="relative h-48 overflow-hidden bg-gray-100">
+<article class="product-card">
+  {{if eq .Stock 0}}
+  <span class="badge badge-sale">Agotado</span>
+  {{end}}
+
+  <div class="prod-img">
     {{if .ImageURL}}
-    <img src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy"
-         class="h-full w-full object-cover transition duration-500 group-hover:scale-105">
+    <img src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy">
     {{else}}
-    <div class="flex h-full w-full items-center justify-center text-4xl text-gray-300"><i class="ti ti-photo"></i></div>
-    {{end}}
-    <span class="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide">
-      {{.Category}}
-    </span>
-    {{if eq .Stock 0}}
-    <span class="absolute right-3 top-3 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white">
-      Agotado
-    </span>
+    <i class="fas fa-image" style="font-size: 40px;"></i>
     {{end}}
   </div>
 
-  <div class="p-4">
-    <h3 class="truncate text-base font-semibold">{{.Name}}</h3>
-    <p class="mt-1 line-clamp-2 min-h-[2.5rem] text-sm fc-muted">{{.Description}}</p>
-    <p class="mt-2 text-xs font-medium {{if eq .Stock 0}}text-rose-600{{else}}text-emerald-600{{end}}">
-      <i class="ti ti-package"></i>
-      {{if eq .Stock 0}}Sin stock{{else}}{{.Stock}} disponibles{{end}}
-    </p>
-    <div class="mt-3 flex items-center justify-between gap-3">
-      <strong class="text-lg">${{printf "%.2f" .Price}}</strong>
-      <button type="button" data-add-to-cart
-              data-id="{{.ID}}" data-name="{{.Name}}" data-price="{{.Price}}" data-image="{{.ImageURL}}"
-              data-stock="{{.Stock}}"
-              {{if eq .Stock 0}}disabled{{end}}
-              class="fc-btn fc-btn-primary px-3 py-2 text-sm">
-        <i class="ti ti-shopping-cart-plus"></i>
-        {{if eq .Stock 0}}Sin stock{{else}}Agregar{{end}}
-      </button>
-    </div>
+  <div class="prod-cat">{{.Category}}</div>
+  <h3 class="prod-title">{{.Name}}</h3>
+  <p class="prod-desc">{{.Description}}</p>
+
+  <p class="stock {{if eq .Stock 0}}stock-out{{else}}stock-ok{{end}}">
+    <i class="fas fa-box"></i>
+    {{if eq .Stock 0}}Sin stock{{else}}{{.Stock}} disponibles{{end}}
+  </p>
+
+  <div class="prod-footer">
+    <span class="price-new">${{printf "%.2f" .Price}}</span>
+    <button type="button" class="btn-add" data-add-to-cart
+            data-id="{{.ID}}" data-name="{{.Name}}" data-price="{{.Price}}" data-image="{{.ImageURL}}"
+            data-stock="{{.Stock}}"
+            {{if eq .Stock 0}}disabled{{end}}>
+      <i class="fas fa-cart-plus"></i>
+      {{if eq .Stock 0}}Sin stock{{else}}Agregar{{end}}
+    </button>
   </div>
 </article>
 {{end}}

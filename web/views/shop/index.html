@@ -1,27 +1,57 @@
-<section class="mb-10 overflow-hidden rounded-2xl bg-blue-600 px-8 py-12 text-white">
-  <p class="text-xs font-semibold uppercase tracking-[0.3em] text-blue-100">Tienda pública</p>
-  <h1 class="mt-3 text-3xl font-bold sm:text-4xl">Todo lo que necesitas, en un solo lugar</h1>
-  <p class="mt-3 max-w-2xl text-blue-50">
-    Explora el catálogo por categoría, filtra por nombre y agrega tus productos favoritos al carrito.
-  </p>
-  <a href="#products" class="fc-btn mt-6 bg-white px-5 py-3 text-blue-700">Ver productos</a>
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-content">
+      <p class="hero-eyebrow">Tienda pública</p>
+      <h1>Todo lo que necesitas, en un solo lugar</h1>
+      <p>Explora el catálogo por categoría, filtra por nombre y agrega tus productos favoritos al carrito.</p>
+      <a href="#products" class="btn btn-primary">
+        <i class="fas fa-basket-shopping"></i> Ver productos
+      </a>
+    </div>
+    <div class="hero-img">
+      <i class="fas fa-basket-shopping"></i>
+    </div>
+  </div>
 </section>
 
-{{if .Categories}}
-<section class="mb-10">
-  <div class="mb-4 flex items-end justify-between gap-3">
-    <div>
-      <h2 class="text-2xl font-semibold">Compra por categoría</h2>
-      <p class="mt-1 text-sm fc-muted">Elige una categoría para ver solo sus productos.</p>
+<div class="promo-grid">
+  <div class="promo-card promo-1">
+    <div class="promo-content">
+      <h3>Envío gratis desde $100</h3>
+      <p>Usa el cupón FRESHCART y ahorra en tu compra.</p>
+      <a href="#products" class="btn btn-primary">Comprar ahora</a>
     </div>
-    <a href="/shop#products" class="text-sm font-semibold text-blue-600 hover:text-blue-700">Ver todo</a>
   </div>
-  <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+  <div class="promo-card promo-2">
+    <div class="promo-content">
+      <h3>Fresco todos los días</h3>
+      <p>Productos seleccionados para acompañar tu día.</p>
+      <a href="#products" class="btn btn-primary">Ver ofertas</a>
+    </div>
+  </div>
+  <div class="promo-card promo-3">
+    <div class="promo-content">
+      <h3>Compra por categoría</h3>
+      <p>Encuentra justo lo que buscas en un clic.</p>
+      <a href="#categories" class="btn btn-primary">Explorar</a>
+    </div>
+  </div>
+</div>
+
+{{if .Categories}}
+<section id="categories">
+  <div class="section-title">
+    <div>
+      <h2>Compra por categoría</h2>
+      <p class="section-note">Elige una categoría para ver solo sus productos.</p>
+    </div>
+    <a href="#products" class="section-link">Ver todo <i class="fas fa-arrow-right"></i></a>
+  </div>
+  <div class="categories-grid">
     {{range .Categories}}
-    <a href="/shop/category/{{.Slug}}"
-       class="fc-card flex items-center justify-between gap-2 p-4 transition hover:-translate-y-0.5 hover:shadow-md">
-      <span class="truncate text-sm font-semibold">{{.Name}}</span>
-      <i class="ti ti-arrow-right text-blue-500"></i>
+    <a href="/shop/category/{{.Slug}}" class="cat-card">
+      <div class="cat-icon"><i class="fas fa-tag"></i></div>
+      <div class="cat-name">{{.Name}}</div>
     </a>
     {{end}}
   </div>
@@ -29,20 +59,28 @@
 {{end}}
 
 <section id="products"
+         class="products-section"
          data-signals="{searchName: {{printf "%q" .SearchName}}, categoryId: &quot;{{.CategoryID}}&quot;, page: 1}">
-  <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div class="section-title">
     <div>
-      <h2 class="text-2xl font-semibold">Nuestros productos</h2>
-      <p class="mt-1 text-sm fc-muted">Los filtros se aplican al instante con Datastar.</p>
+      <h2>Nuestros productos</h2>
+      <p class="section-note">Los filtros se aplican al instante con Datastar.</p>
     </div>
-    <div class="grid w-full gap-3 sm:max-w-xl sm:grid-cols-2">
-      <div class="relative">
-        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 fc-muted"><i class="ti ti-search"></i></span>
-        <input data-bind:searchName data-on:input__debounce.300ms="@get('/shop/products')"
+  </div>
+
+  <div class="catalog-toolbar">
+    <div class="catalog-filters">
+      <div class="search-box">
+        <input data-bind:search-name data-on:input__debounce.300ms="@get('/shop/products')"
                type="search" value="{{.SearchName}}" placeholder="Buscar por nombre…"
-               class="w-full rounded-xl border bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-400">
+               aria-label="Buscar productos en el catálogo">
+        <button type="button" data-on:click="@get('/shop/products')" aria-label="Buscar">
+          <i class="fas fa-search"></i>
+        </button>
       </div>
-      {{template "partials/shop_categories" .}}
+      <div class="category-select">
+        {{template "partials/shop_categories" .}}
+      </div>
     </div>
   </div>
 

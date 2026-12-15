@@ -428,8 +428,7 @@ func (h *StoreHandler) loadMoreHTML(page int, total int64, moreURL string) (stri
 }
 
 func (h *StoreHandler) flash(c fiber.Ctx, id, message string) error {
-	classes := "mt-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-	fragment := "<div id=\"" + id + "\" class=\"" + classes + "\">" + html.EscapeString(message) + "</div>"
+	fragment := "<div id=\"" + id + "\" class=\"alert alert-error\">" + html.EscapeString(message) + "</div>"
 	return webdatastar.Stream(c, func(sse *ds.ServerSentEventGenerator) error {
 		return sse.PatchElements(fragment)
 	})
