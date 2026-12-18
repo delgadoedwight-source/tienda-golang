@@ -334,6 +334,39 @@
       flex-direction: column;
     }
     .product-card:hover { box-shadow: var(--shadow-md); border-color: transparent; }
+
+    .prod-actions {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: 0.2s;
+      z-index: 3;
+    }
+    .product-card:hover .prod-actions,
+    .prod-actions:focus-within { opacity: 1; transform: none; }
+    .prod-action-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--gray);
+      font-size: 13px;
+      transition: 0.2s;
+    }
+    .prod-action-btn:hover { color: var(--primary); border-color: var(--primary); }
+    .prod-action-btn.active { color: #dc3545; border-color: #f1c2c7; background: #fff5f6; }
+    .prod-action-btn.prod-action-whatsapp:hover { color: #25d366; border-color: #bfead0; background: #f2fcf6; }
+
     .prod-img {
       height: 170px;
       display: flex;
@@ -728,6 +761,57 @@
     }
     .modal-box h2 { font-size: 18px; margin-bottom: 8px; }
 
+    .product-modal {
+      background: #fff;
+      width: min(920px, 100%);
+      border-radius: var(--radius);
+      padding: 28px;
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+    .product-modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: #fff;
+      color: var(--gray);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+    }
+    .product-modal-close:hover { color: var(--dark); border-color: #cfd4da; }
+    .product-modal-media {
+      min-height: 320px;
+      background: var(--secondary);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      color: #ced4da;
+    }
+    .product-modal-media img { width: 100%; height: 100%; max-height: 420px; object-fit: contain; }
+    .product-modal-cat {
+      font-size: 11px;
+      color: var(--gray);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    .product-modal-title { font-size: 28px; font-weight: 800; line-height: 1.2; margin-bottom: 10px; }
+    .product-modal-desc { font-size: 14px; color: var(--gray); line-height: 1.7; margin: 14px 0 18px; }
+    .product-modal-price { font-size: 30px; font-weight: 800; color: var(--dark); margin: 10px 0 18px; }
+    .product-modal-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+    .btn-whatsapp { background: #25d366; color: #fff; }
+    .btn-whatsapp:hover { background: #1fb657; color: #fff; }
+
     /* --- FEATURES / FOOTER --- */
     .features {
       background: var(--secondary);
@@ -794,6 +878,8 @@
       .features-grid { grid-template-columns: repeat(2, 1fr); }
       .footer-grid { grid-template-columns: repeat(2, 1fr); }
       .cart-grid { grid-template-columns: 1fr; }
+      .product-modal { grid-template-columns: 1fr; }
+      .product-modal-media { min-height: 260px; }
     }
     @media (max-width: 768px) {
       .header-inner { flex-wrap: wrap; gap: 16px; }
@@ -804,6 +890,7 @@
       .hero { padding: 32px 24px; }
       .hero h1 { font-size: 32px; }
       .catalog-filters { max-width: 100%; }
+      .prod-actions { opacity: 1; transform: none; }
     }
     @media (max-width: 480px) {
       .product-grid { grid-template-columns: 1fr; }
@@ -822,7 +909,7 @@
   <div class="top-bar">
     <div class="container">
       <div class="top-bar-left">
-        <span><i class="fas fa-truck-fast location-icon"></i> Envío gratis en compras mayores a $100</span>
+        <span><i class="fas fa-map-marker-alt location-icon"></i>localización: Dabajuro, Falcón</span>
         <span style="opacity: 0.7;">|</span>
         <span>Usa el cupón <strong>FRESHCART</strong></span>
       </div>
@@ -838,7 +925,7 @@
     <div class="container header-inner">
       <a href="/shop" class="logo">
         <i class="fas fa-leaf"></i>
-        FreshCart
+        La Montañeza
       </a>
 
       <form class="search-box" action="/shop" method="get" role="search">
@@ -867,6 +954,11 @@
           <span>Registrarse</span>
         </a>
         {{end}}
+        <a href="/shop/favorites" class="action-item" aria-label="Ver favoritos">
+          <i class="far fa-heart"></i>
+          <span data-fav-count class="cart-count">0</span>
+          <span>Favoritos</span>
+        </a>
         <button type="button" data-cart-open class="action-item action-btn" aria-label="Abrir carrito">
           <i class="fas fa-shopping-cart"></i>
           <span data-cart-count class="cart-count">0</span>
@@ -880,42 +972,6 @@
     {{embed}}
   </main>
 
-  <!-- Features -->
-  <section class="features">
-    <div class="container">
-      <div class="features-grid">
-        <div class="feature-item">
-          <div class="feature-icon"><i class="fas fa-truck-fast"></i></div>
-          <div class="feature-text">
-            <h4>Entrega en el día</h4>
-            <p>Recibe tu pedido en la puerta de tu casa desde nuestras tiendas más cercanas.</p>
-          </div>
-        </div>
-        <div class="feature-item">
-          <div class="feature-icon"><i class="fas fa-tags"></i></div>
-          <div class="feature-text">
-            <h4>Mejores precios y ofertas</h4>
-            <p>Precios competitivos y cupones pensados para que ahorres en cada compra.</p>
-          </div>
-        </div>
-        <div class="feature-item">
-          <div class="feature-icon"><i class="fas fa-box-open"></i></div>
-          <div class="feature-text">
-            <h4>Gran variedad</h4>
-            <p>Elige entre cientos de productos de todas las categorías de la tienda.</p>
-          </div>
-        </div>
-        <div class="feature-item">
-          <div class="feature-icon"><i class="fas fa-rotate-left"></i></div>
-          <div class="feature-text">
-            <h4>Devoluciones fáciles</h4>
-            <p>Si algo no te convence, gestiona tu devolución de forma simple y rápida.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- Footer -->
   <footer>
     <div class="container">
@@ -923,8 +979,8 @@
         <div class="footer-col">
           <a href="/shop" class="footer-logo"><i class="fas fa-leaf"></i> FreshCart</a>
           <p class="footer-text">
-            FreshCart es tu tienda de confianza para la compra diaria. Llevamos productos frescos,
-            lácteos, snacks y mucho más directo a tu puerta.
+            La Montañeza es tu tienda de confianza para la compra diaria.
+            Elige entre cientos de productos de todas las categorías de la tienda con precios competitivos.
           </p>
         </div>
         <div class="footer-col">
@@ -953,10 +1009,42 @@
         </div>
       </div>
       <div class="footer-bottom">
-        <p>&copy; 2026 FreshCart. Todos los derechos reservados.</p>
+        <p>&copy; 2026 La Montañeza. Todos los derechos reservados.</p>
       </div>
     </div>
   </footer>
+
+  <!-- Modal detalle de producto -->
+  <div data-product-modal class="modal-backdrop hidden" aria-hidden="true">
+    <div class="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+      <button type="button" class="product-modal-close" data-product-modal-close aria-label="Cerrar">
+        <i class="fas fa-xmark"></i>
+      </button>
+
+      <div class="product-modal-media">
+        <img data-product-modal-image src="" alt="" class="hidden">
+        <i data-product-modal-placeholder class="fas fa-image" style="font-size: 56px;"></i>
+      </div>
+
+      <div class="product-modal-body">
+        <p class="product-modal-cat" data-product-modal-category></p>
+        <h2 id="product-modal-title" class="product-modal-title" data-product-modal-name></h2>
+        <p class="stock" data-product-modal-stock></p>
+        <p class="product-modal-desc" data-product-modal-description></p>
+        <div class="product-modal-price" data-product-modal-price></div>
+
+        <div class="product-modal-actions">
+          <button type="button" class="btn btn-primary" data-product-modal-add data-add-to-cart
+                  data-id="" data-name="" data-price="" data-image="" data-stock="">
+            <i class="fas fa-cart-plus"></i> Agregar al carrito
+          </button>
+          <a class="btn btn-whatsapp" data-product-modal-whatsapp href="#" target="_blank" rel="noopener">
+            <i class="fab fa-whatsapp"></i> Consultar por WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Carrito lateral -->
   <div data-cart-overlay class="drawer-overlay hidden"></div>
@@ -1050,6 +1138,171 @@
         });
       }
 
+      const FAV_KEY = 'freshcart-favs';
+      const WHATSAPP_PHONE = '584146559130';
+
+      function readFavs() {
+        try {
+          const raw = localStorage.getItem(FAV_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function writeFavs(items) {
+        localStorage.setItem(FAV_KEY, JSON.stringify(items));
+        renderFavs();
+      }
+
+      function toggleFav(payload) {
+        const items = readFavs();
+        const exists = items.find(function (item) { return Number(item.id) === Number(payload.id); });
+        if (exists) {
+          writeFavs(items.filter(function (item) { return Number(item.id) !== Number(payload.id); }));
+          return;
+        }
+        items.push(payload);
+        writeFavs(items);
+      }
+
+      function whatsappLink(name, price) {
+        const text = 'Hola, quiero consultar por este producto: ' + name + ' - ' + money(price);
+        return 'https://wa.me/' + WHATSAPP_PHONE + '?text=' + encodeURIComponent(text);
+      }
+
+      function syncFavButtons() {
+        const ids = {};
+        readFavs().forEach(function (item) { ids[item.id] = true; });
+        all('[data-fav-toggle]').forEach(function (button) {
+          const id = Number(button.getAttribute('data-id'));
+          const active = !!ids[id];
+          const pressed = active ? 'true' : 'false';
+          const title = active ? 'Quitar de favoritos' : 'Agregar a favoritos';
+          const iconClass = active ? 'fas fa-heart' : 'far fa-heart';
+
+          if (button.classList.contains('active') !== active) button.classList.toggle('active', active);
+          if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+          if (button.getAttribute('title') !== title) button.setAttribute('title', title);
+
+          const icon = button.querySelector('i');
+          if (!icon || icon.className !== iconClass) {
+            button.innerHTML = '<i class="' + iconClass + '"></i>';
+          }
+        });
+      }
+
+      function syncWhatsAppLinks() {
+        all('[data-whatsapp]').forEach(function (link) {
+          const name = link.getAttribute('data-name') || 'Producto';
+          const price = Number(link.getAttribute('data-price')) || 0;
+          const href = whatsappLink(name, price);
+          if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+        });
+      }
+
+      function renderFavs() {
+        const items = readFavs();
+        all('[data-fav-count]').forEach(function (el) { el.textContent = String(items.length); });
+
+        all('[data-favorites-grid]').forEach(function (grid) {
+          if (!items.length) {
+            grid.innerHTML = '<div class="empty-state"><i class="fas fa-heart"></i><h2>A?n no tienes favoritos</h2><p>Guarda productos para consultarlos o comprarlos m?s tarde.</p><a href="/shop" class="btn btn-primary">Explorar productos</a></div>';
+            return;
+          }
+          grid.innerHTML = items.map(function (item) {
+            const stock = Number(item.stock) || 0;
+            const image = item.image
+              ? '<img src="' + escapeHtml(item.image) + '" alt="' + escapeHtml(item.name) + '" loading="lazy">'
+              : '<i class="fas fa-image" style="font-size: 40px;"></i>';
+            const stockClass = stock <= 0 ? 'stock-out' : 'stock-ok';
+            const stockText = stock <= 0 ? 'Sin stock' : stock + ' disponibles';
+            return '<article class="product-card">' +
+              (stock <= 0 ? '<span class="badge badge-sale">Agotado</span>' : '') +
+              '<div class="prod-actions">' +
+                '<button type="button" class="prod-action-btn" data-product-view data-id="' + item.id + '" data-name="' + escapeHtml(item.name) + '" data-price="' + Number(item.price || 0) + '" data-image="' + escapeHtml(item.image || '') + '" data-stock="' + stock + '" data-category="' + escapeHtml(item.category || 'Producto') + '" data-description="' + escapeHtml(item.description || '') + '" aria-label="Ver detalle" title="Ver detalle"><i class="far fa-eye"></i></button>' +
+                '<button type="button" class="prod-action-btn active" data-fav-toggle data-id="' + item.id + '" data-name="' + escapeHtml(item.name) + '" data-price="' + Number(item.price || 0) + '" data-image="' + escapeHtml(item.image || '') + '" data-stock="' + stock + '" data-category="' + escapeHtml(item.category || 'Producto') + '" data-description="' + escapeHtml(item.description || '') + '" aria-label="Quitar de favoritos" title="Quitar de favoritos"><i class="fas fa-heart"></i></button>' +
+                '<a class="prod-action-btn prod-action-whatsapp" data-whatsapp data-name="' + escapeHtml(item.name) + '" data-price="' + Number(item.price || 0) + '" href="' + escapeHtml(whatsappLink(item.name || 'Producto', item.price || 0)) + '" target="_blank" rel="noopener" aria-label="Consultar por WhatsApp" title="Consultar por WhatsApp"><i class="fab fa-whatsapp"></i></a>' +
+              '</div>' +
+              '<div class="prod-img">' + image + '</div>' +
+              '<div class="prod-cat">' + escapeHtml(item.category || 'Producto') + '</div>' +
+              '<h3 class="prod-title">' + escapeHtml(item.name || 'Producto') + '</h3>' +
+              '<p class="prod-desc">' + escapeHtml(item.description || '') + '</p>' +
+              '<p class="stock ' + stockClass + '"><i class="fas fa-box"></i>' + stockText + '</p>' +
+              '<div class="prod-footer">' +
+                '<span class="price-new">' + money(item.price) + '</span>' +
+                '<button type="button" class="btn-add" data-add-to-cart data-id="' + item.id + '" data-name="' + escapeHtml(item.name || 'Producto') + '" data-price="' + Number(item.price || 0) + '" data-image="' + escapeHtml(item.image || '') + '" data-stock="' + stock + '"' + (stock <= 0 ? ' disabled' : '') + '>' +
+                  '<i class="fas fa-cart-plus"></i>' + (stock <= 0 ? 'Sin stock' : 'Agregar') +
+                '</button>' +
+              '</div>' +
+            '</article>';
+          }).join('');
+        });
+
+        syncFavButtons();
+        syncWhatsAppLinks();
+        syncAddButtons(readCart());
+      }
+
+      function productPayloadFromButton(button) {
+        return {
+          id: Number(button.getAttribute('data-id')),
+          name: button.getAttribute('data-name') || 'Producto',
+          price: Number(button.getAttribute('data-price')) || 0,
+          image: button.getAttribute('data-image') || '',
+          stock: Number(button.getAttribute('data-stock')) || 0,
+          category: button.getAttribute('data-category') || 'Producto',
+          description: button.getAttribute('data-description') || ''
+        };
+      }
+
+      function openProductModal(payload) {
+        const modal = document.querySelector('[data-product-modal]');
+        if (!modal) return;
+        modal.querySelector('[data-product-modal-category]').textContent = payload.category || 'Producto';
+        modal.querySelector('[data-product-modal-name]').textContent = payload.name || 'Producto';
+        modal.querySelector('[data-product-modal-description]').textContent = payload.description || 'Sin descripci?n disponible.';
+        modal.querySelector('[data-product-modal-price]').textContent = money(payload.price);
+        const stockEl = modal.querySelector('[data-product-modal-stock]');
+        const stock = Number(payload.stock) || 0;
+        stockEl.className = 'stock ' + (stock <= 0 ? 'stock-out' : 'stock-ok');
+        stockEl.innerHTML = '<i class="fas fa-box"></i>' + (stock <= 0 ? 'Sin stock' : stock + ' disponibles');
+        const img = modal.querySelector('[data-product-modal-image]');
+        const placeholder = modal.querySelector('[data-product-modal-placeholder]');
+        if (payload.image) {
+          img.src = payload.image;
+          img.alt = payload.name || 'Producto';
+          img.classList.remove('hidden');
+          placeholder.classList.add('hidden');
+        } else {
+          img.removeAttribute('src');
+          img.alt = '';
+          img.classList.add('hidden');
+          placeholder.classList.remove('hidden');
+        }
+        const add = modal.querySelector('[data-product-modal-add]');
+        add.setAttribute('data-id', String(payload.id));
+        add.setAttribute('data-name', payload.name || 'Producto');
+        add.setAttribute('data-price', String(Number(payload.price) || 0));
+        add.setAttribute('data-image', payload.image || '');
+        add.setAttribute('data-stock', String(stock));
+        const wa = modal.querySelector('[data-product-modal-whatsapp]');
+        wa.setAttribute('href', whatsappLink(payload.name || 'Producto', payload.price || 0));
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        syncAddButtons(readCart());
+      }
+
+      function closeProductModal() {
+        const modal = document.querySelector('[data-product-modal]');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+      }
+
       // Mantiene los botones "Agregar" sincronizados con el stock y el carrito.
       function syncAddButtons(items) {
         const qtyById = {};
@@ -1060,18 +1313,18 @@
           const stock = Number(button.getAttribute('data-stock')) || 0;
           const inCart = qtyById[id] || 0;
 
+          let disabled = false;
+          let html = '<i class="fas fa-cart-plus"></i>Agregar';
           if (stock <= 0) {
-            button.disabled = true;
-            button.innerHTML = '<i class="fas fa-cart-plus"></i>Sin stock';
-            return;
+            disabled = true;
+            html = '<i class="fas fa-cart-plus"></i>Sin stock';
+          } else if (inCart >= stock) {
+            disabled = true;
+            html = '<i class="fas fa-check"></i>M?ximo en carrito';
           }
-          if (inCart >= stock) {
-            button.disabled = true;
-            button.innerHTML = '<i class="fas fa-check"></i>Máximo en carrito';
-            return;
-          }
-          button.disabled = false;
-          button.innerHTML = '<i class="fas fa-cart-plus"></i>Agregar';
+
+          if (button.disabled !== disabled) button.disabled = disabled;
+          if (button.innerHTML !== html) button.innerHTML = html;
         });
       }
 
@@ -1303,6 +1556,32 @@
         const target = event.target instanceof Element ? event.target : null;
         if (!target) return;
 
+        const view = target.closest('[data-product-view]');
+        if (view) {
+          event.preventDefault();
+          openProductModal(productPayloadFromButton(view));
+          return;
+        }
+
+        const fav = target.closest('[data-fav-toggle]');
+        if (fav) {
+          event.preventDefault();
+          toggleFav(productPayloadFromButton(fav));
+          return;
+        }
+
+        if (target.closest('[data-product-modal-close]')) {
+          event.preventDefault();
+          closeProductModal();
+          return;
+        }
+
+        const productModal = target.closest('[data-product-modal]');
+        if (productModal && target === productModal) {
+          closeProductModal();
+          return;
+        }
+
         const add = target.closest('[data-add-to-cart]');
         if (add) {
           event.preventDefault();
@@ -1341,8 +1620,42 @@
         setQuantity(Number(id), quantity);
       });
 
-      document.addEventListener('DOMContentLoaded', renderCart);
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') closeProductModal();
+      });
+
+      let gridObserver = null;
+
+      function refreshUI() {
+        if (refreshUI._running) return;
+        refreshUI._running = true;
+        if (gridObserver) gridObserver.disconnect();
+        try {
+          syncFavButtons();
+          syncWhatsAppLinks();
+          syncAddButtons(readCart());
+        } finally {
+          refreshUI._running = false;
+          const grid = document.getElementById('shop-product-grid');
+          if (gridObserver && grid) gridObserver.observe(grid, { childList: true, subtree: true });
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        renderCart();
+        renderFavs();
+        refreshUI();
+
+        const grid = document.getElementById('shop-product-grid');
+        if (grid && typeof MutationObserver !== 'undefined') {
+          gridObserver = new MutationObserver(function () { refreshUI(); });
+          gridObserver.observe(grid, { childList: true, subtree: true });
+        }
+      });
+
       renderCart();
+      renderFavs();
+      refreshUI();
     })();
   </script>
 </body>

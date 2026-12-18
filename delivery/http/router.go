@@ -179,6 +179,7 @@ func (r *Router) registerStoreRoutes() {
 	shop.Get("/category/:slug/products", r.storeHandler.CategoryProducts)
 	shop.Get("/category/:slug/products/more", r.storeHandler.CategoryProductsMore)
 	shop.Get("/cart", r.storeHandler.CartPage)
+	shop.Get("/favorites", r.storeHandler.FavoritesPage)
 	shop.Post("/cart/items", r.storeHandler.AddCartItem)
 	shop.Patch("/cart/items/:id", r.storeHandler.UpdateCartItem)
 	shop.Get("/login", r.storeHandler.LoginPage)

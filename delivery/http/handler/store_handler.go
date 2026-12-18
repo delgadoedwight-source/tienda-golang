@@ -210,6 +210,14 @@ func (h *StoreHandler) CartPage(c fiber.Ctx) error {
 	})
 }
 
+// FavoritesPage renderiza la vista de favoritos (el contenido lo maneja el navegador).
+func (h *StoreHandler) FavoritesPage(c fiber.Ctx) error {
+	return h.render(c, "shop/favorites", fiber.Map{
+		"Title": "Mis favoritos",
+		"Email": c.Locals("email"),
+	})
+}
+
 // AddCartItem valida una operación de agregar al carrito contra el stock real.
 func (h *StoreHandler) AddCartItem(c fiber.Ctx) error {
 	var req dto.CartValidationRequest

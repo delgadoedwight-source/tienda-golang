@@ -4,6 +4,27 @@
   <span class="badge badge-sale">Agotado</span>
   {{end}}
 
+  <div class="prod-actions">
+    <button type="button" class="prod-action-btn" data-product-view
+            data-id="{{.ID}}" data-name="{{.Name}}" data-price="{{.Price}}" data-image="{{.ImageURL}}"
+            data-stock="{{.Stock}}" data-category="{{.Category}}" data-description="{{.Description}}"
+            aria-label="Ver detalle" title="Ver detalle">
+      <i class="far fa-eye"></i>
+    </button>
+    <button type="button" class="prod-action-btn" data-fav-toggle
+            data-id="{{.ID}}" data-name="{{.Name}}" data-price="{{.Price}}" data-image="{{.ImageURL}}"
+            data-stock="{{.Stock}}" data-category="{{.Category}}" data-description="{{.Description}}"
+            aria-label="Agregar a favoritos" title="Agregar a favoritos">
+      <i class="far fa-heart"></i>
+    </button>
+    <a class="prod-action-btn prod-action-whatsapp" data-whatsapp
+       data-name="{{.Name}}" data-price="{{.Price}}"
+       href="https://wa.me/584146559130" target="_blank" rel="noopener"
+       aria-label="Consultar por WhatsApp" title="Consultar por WhatsApp">
+      <i class="fab fa-whatsapp"></i>
+    </a>
+  </div>
+
   <div class="prod-img">
     {{if .ImageURL}}
     <img src="{{.ImageURL}}" alt="{{.Name}}" loading="lazy">
