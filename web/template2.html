@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshCart - HTMX & Alpine Edition</title>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Alpine.js (Para estado UI: Modales, Carrito local) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- HTMX (Para interacciones servidor: Add to cart, Search) -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+    <style>
+        /* --- VARIABLES & RESET (Mismos estilos anteriores) --- */
+        :root {
+            --primary: #0aad0a;
+            --primary-hover: #098c09;
+            --secondary: #f8f9fa;
+            --dark: #1e1e1e;
+            --gray: #6c757d;
+            --light-gray: #e9ecef;
+            --border: #dee2e6;
+            --warning: #ffc107;
+            --danger: #dc3545;
+            --font-main: 'Inter', sans-serif;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.05);
+            --radius: 8px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: var(--font-main); color: var(--dark); background-color: #fff; line-height: 1.5; font-size: 14px; }
+        a { text-decoration: none; color: inherit; transition: 0.3s; }
+        ul { list-style: none; }
+        img { max-width: 100%; display: block; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 15px; }
+
+        /* --- UTILITIES --- */
+        .btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border-radius: var(--radius); font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-outline { border: 1px solid var(--border); background: transparent; color: var(--dark); }
+        .btn-outline:hover { background: var(--secondary); }
+
+        .badge { position: absolute; top: 10px; left: 10px; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; color: white; z-index: 2; }
+        .badge-sale { background: var(--danger); }
+        .badge-hot { background: var(--warning); color: var(--dark); }
+
+        /* --- TOP BAR --- */
+        .top-bar { background: var(--dark); color: white; padding: 8px 0; font-size: 13px; }
+        .top-bar .container { display: flex; justify-content: space-between; align-items: center; }
+        .top-bar-left { display: flex; gap: 20px; align-items: center; }
+        .top-bar-right { display: flex; gap: 15px; align-items: center; }
+        .location-icon { color: var(--primary); margin-right: 5px; }
+
+        /* --- HEADER --- */
+        header { padding: 20px 0; border-bottom: 1px solid var(--border); background: white; position: sticky; top: 0; z-index: 100; }
+        .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+        .logo { font-size: 24px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+
+        /* Search Box con HTMX */
+        .search-box { flex: 1; max-width: 600px; position: relative; }
+        .search-box input { width: 100%; padding: 12px 50px 12px 20px; border: 1px solid var(--border); border-radius: 50px; outline: none; font-size: 14px; }
+        .search-box button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: var(--primary); color: white; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+
+        .header-actions { display: flex; gap: 20px; align-items: center; }
+        .action-item { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--gray); position: relative; cursor: pointer; }
+        .action-item i { font-size: 20px; margin-bottom: 4px; color: var(--dark); }
+
+        /* Contador del carrito manejado por Alpine */
+        .cart-count {
+            position: absolute; top: -5px; right: -5px;
+            background: var(--primary); color: white; font-size: 10px;
+            width: 16px; height: 16px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* --- HERO SECTION --- */
+        .hero { background: linear-gradient(to right, #e8f5e9, #ffffff); padding: 60px 0; margin-bottom: 40px; }
+        .hero .container { display: flex; align-items: center; justify-content: space-between; }
+        .hero-content { max-width: 500px; }
+        .hero h1 { font-size: 42px; font-weight: 800; line-height: 1.2; margin-bottom: 20px; color: var(--dark); }
+        .hero p { font-size: 16px; color: var(--gray); margin-bottom: 30px; }
+        .hero-img img { max-height: 350px; object-fit: contain; }
+
+        /* --- PROMO BANNERS --- */
+        .promo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 60px; }
+        .promo-card { border-radius: var(--radius); overflow: hidden; position: relative; height: 220px; display: flex; align-items: flex-end; padding: 24px; background-size: cover; background-position: center; }
+        .promo-1 { background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%); }
+        .promo-2 { background: linear-gradient(135deg, #d1ecf1 0%, #bee5eb 100%); }
+        .promo-3 { background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%); }
+        .promo-content h3 { font-size: 22px; font-weight: 700; margin-bottom: 8px; color: var(--dark); }
+        .promo-content p { font-size: 14px; color: var(--gray); margin-bottom: 16px; }
+
+        /* --- CATEGORIES --- */
+        .section-title { font-size: 24px; font-weight: 700; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; }
+        .categories-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-bottom: 60px; }
+        .cat-card { background: var(--secondary); border-radius: var(--radius); padding: 20px; text-align: center; transition: 0.3s; cursor: pointer; }
+        .cat-card:hover { transform: translateY(-5px); box-shadow: var(--shadow-md); }
+        .cat-icon { width: 60px; height: 60px; background: white; border-radius: 50%; margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--primary); }
+        .cat-name { font-weight: 600; font-size: 13px; }
+
+        /* --- PRODUCT CARDS --- */
+        .products-section { margin-bottom: 60px; }
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 24px; }
+        .product-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; position: relative; transition: 0.3s; background: white; }
+        .product-card:hover { box-shadow: var(--shadow-md); border-color: transparent; }
+
+        .prod-actions { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; opacity: 0; transition: 0.3s; }
+        .product-card:hover .prod-actions { opacity: 1; }
+        .prod-action-btn { width: 32px; height: 32px; border-radius: 50%; background: white; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--gray); }
+        .prod-action-btn:hover { color: var(--primary); border-color: var(--primary); }
+
+        .prod-img { height: 160px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+        .prod-img img { max-height: 100%; object-fit: contain; }
+
+        .prod-cat { font-size: 11px; color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .prod-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .prod-rating { color: var(--warning); font-size: 12px; margin-bottom: 12px; }
+        .prod-rating span { color: var(--gray); margin-left: 4px; }
+
+        .prod-footer { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+        .price-wrap { display: flex; flex-direction: column; }
+        .price-new { font-size: 18px; font-weight: 700; color: var(--dark); }
+        .price-old { font-size: 13px; color: var(--gray); text-decoration: line-through; }
+
+        .btn-add { background: var(--secondary); color: var(--dark); border: none; padding: 6px 14px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .btn-add:hover { background: var(--primary); color: white; }
+
+        /* --- MODAL (Alpine) --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; visibility: hidden; transition: 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content {
+            background: white; width: 90%; max-width: 800px;
+            border-radius: var(--radius); padding: 30px;
+            position: relative; display: flex; gap: 30px;
+            transform: scale(0.9); transition: 0.3s;
+        }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .close-modal { position: absolute; top: 15px; right: 15px; font-size: 20px; cursor: pointer; color: var(--gray); }
+        .modal-img { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--secondary); border-radius: var(--radius); }
+        .modal-details { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+
+        /* --- FEATURES / FOOTER --- */
+        .features { background: var(--secondary); padding: 60px 0; margin-top: 40px; }
+        .features-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; }
+        .feature-item { display: flex; gap: 16px; align-items: flex-start; }
+        .feature-icon { width: 50px; height: 50px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; color: var(--primary); flex-shrink: 0; }
+        .feature-text h4 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+        .feature-text p { font-size: 13px; color: var(--gray); line-height: 1.6; }
+
+        footer { background: var(--dark); color: #adb5bd; padding: 60px 0 20px; font-size: 14px; }
+        .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 40px; }
+        .footer-col h5 { color: white; font-size: 16px; margin-bottom: 20px; }
+        .footer-col ul li { margin-bottom: 10px; }
+        .footer-col ul li a:hover { color: var(--primary); }
+        .footer-logo { font-size: 24px; font-weight: 800; color: white; margin-bottom: 16px; display: block; }
+        .social-links { display: flex; gap: 12px; margin-top: 20px; }
+        .social-links a { width: 36px; height: 36px; background: rgba(255,255,255,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; }
+        .social-links a:hover { background: var(--primary); }
+        .footer-bottom { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center; font-size: 13px; }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 992px) {
+            .promo-grid { grid-template-columns: 1fr; }
+            .categories-grid { grid-template-columns: repeat(3, 1fr); }
+            .features-grid { grid-template-columns: repeat(2, 1fr); }
+            .footer-grid { grid-template-columns: repeat(2, 1fr); }
+            .hero .container { flex-direction: column; text-align: center; }
+            .hero-img { margin-top: 30px; }
+            .modal-content { flex-direction: column; }
+        }
+        @media (max-width: 768px) {
+            .header-inner { flex-wrap: wrap; }
+            .search-box { order: 3; max-width: 100%; flex-basis: 100%; margin-top: 15px; }
+            .categories-grid { grid-template-columns: repeat(2, 1fr); }
+            .product-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 480px) {
+            .product-grid { grid-template-columns: 1fr; }
+            .features-grid { grid-template-columns: 1fr; }
+            .footer-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<!-- Alpine Data para el Carrito y Modal -->
+<body x-data="{
+    cartCount: 0,
+    modalOpen: false,
+    currentProduct: {},
+    addToCart() {
+        this.cartCount++;
+        // Aquí podrías agregar lógica extra como toast notifications
+    },
+    openModal(product) {
+        this.currentProduct = product;
+        this.modalOpen = true;
+    }
+}">
+
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <div class="container">
+            <div class="top-bar-left">
+                <span><i class="fas fa-map-marker-alt location-icon"></i> Location: New York, USA</span>
+                <span style="opacity: 0.7;">|</span>
+                <span>Get free delivery on orders over $30</span>
+            </div>
+            <div class="top-bar-right">
+                <a href="#"><i class="fas fa-user"></i> Login / Signup</a>
+                <a href="#"><i class="fas fa-headset"></i> Support</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="container header-inner">
+            <a href="#" class="logo">
+                <i class="fas fa-leaf"></i> FreshCart
+            </a>
+
+            <!-- Barra de Búsqueda con HTMX -->
+            <div class="search-box">
+                <!-- hx-trigger: busca al escribir (keyup) o al hacer click en lupa -->
+                <!-- hx-get: simula petición al servidor -->
+                <!-- hx-target: donde se mostrarán los resultados (ej. un div debajo) -->
+                <input type="text"
+                       placeholder="Search for products..."
+                       name="search"
+                       hx-get="/api/search"
+                       hx-trigger="keyup changed delay:500ms, search"
+                       hx-target="#search-results"
+                       hx-indicator=".htmx-indicator">
+
+                <button hx-get="/api/search" hx-trigger="click" hx-target="#search-results" hx-include="input[name='search']">
+                    <i class="fas fa-search"></i>
+                </button>
+                <!-- Indicador de carga HTMX -->
+                <div class="htmx-indicator" style="position:absolute; right:50px; top:12px; display:none;">
+                    <i class="fas fa-spinner fa-spin" style="color:var(--primary)"></i>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <a href="#" class="action-item">
+                    <i class="far fa-heart"></i>
+                    <span>Wishlist</span>
+                </a>
+                <!-- Carrito con Alpine.js -->
+                <a href="#" class="action-item">
+                    <i class="fas fa-shopping-cart"></i>
+                    <!-- El contador se actualiza reactivamente con Alpine -->
+                    <span class="cart-count" x-text="cartCount">0</span>
+                    <span>Cart</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h1>Welcome to FreshCart</h1>
+                <p>Download the app get free food & $30 off on your first order.</p>
+                <button class="btn btn-primary"><i class="fab fa-apple" style="margin-right:8px;"></i> Download App</button>
+                <button class="btn btn-outline" style="margin-left: 10px;"><i class="fab fa-google-play" style="margin-right:8px;"></i> Play Store</button>
+            </div>
+            <div class="hero-img">
+                <img src="https://placehold.co/500x350/e8f5e9/0aad0a?text=FreshCart+App+Banner" alt="FreshCart App">
+            </div>
+        </div>
+    </section>
+
+    <!-- Promo Banners -->
+    <div class="container">
+        <div class="promo-grid">
+            <div class="promo-card promo-1">
+                <div class="promo-content">
+                    <h3>10% Cashback on Personal Care</h3>
+                    <p>Max cashback: $12 | Code: CARE12</p>
+                    <button class="btn btn-primary">Shop Now</button>
+                </div>
+            </div>
+            <div class="promo-card promo-2">
+                <div class="promo-content">
+                    <h3>Say yes to season's fresh</h3>
+                    <p>Refresh your day the fruity way</p>
+                    <button class="btn btn-primary">Shop Now</button>
+                </div>
+            </div>
+            <div class="promo-card promo-3">
+                <div class="promo-content">
+                    <h3>When in doubt, eat ice cream</h3>
+                    <p>Enjoy a scoop of summer today</p>
+                    <button class="btn btn-primary">Shop Now</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop By Category -->
+    <div class="container">
+        <div class="section-title">
+            <h2>Shop by Category</h2>
+            <a href="#" style="color: var(--primary); font-size: 14px;">View All <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <div class="categories-grid">
+            <div class="cat-card">
+                <div class="cat-icon"><i class="fas fa-cheese"></i></div>
+                <div class="cat-name">Dairy, Bread & Eggs</div>
+            </div>
+            <div class="cat-card">
+                <div class="cat-icon"><i class="fas fa-cookie-bite"></i></div>
+                <div class="cat-name">Snack & Munchies</div>
+            </div>
+            <div class="cat-card">
+                <div class="cat-icon"><i class="fas fa-bread-slice"></i></div>
+                <div class="cat-name">Bakery & Biscuits</div>
+            </div>
+            <div class="cat-card">
+                <div class="cat-icon"><i class="fas fa-utensils"></i></div>
+                <div class="cat-name">Instant Food</div>
+            </div>
+            <div class="cat-card">
+                <div class="cat-icon"><i class="fas fa-coffee"></i></div>
+                <div class="cat-name">Tea, Coffee & Drinks</div>
+            </div>
+            <div class="cat-card">
+                <div class="cat-icon"><i class="fas fa-carrot"></i></div>
+                <div class="cat-name">Fruits & Vegetables</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products Section -->
+    <div class="container products-section">
+        <div class="section-title">
+            <h2>Fruits & vegetables</h2>
+            <p style="font-size: 14px; color: var(--gray); font-weight: 400;">Eat fresh, stay healthy</p>
+        </div>
+
+        <div class="product-grid">
+            <!-- Product 1 -->
+            <div class="product-card">
+                <span class="badge badge-sale">14%</span>
+                <div class="prod-actions">
+                    <!-- Botón Quick View abre Modal con Alpine -->
+                    <button class="prod-action-btn" @click="openModal({
+                        title: 'Haldiram\'s Sev Bhujia',
+                        price: 18,
+                        oldPrice: 24,
+                        img: 'https://placehold.co/300x300/transparent/png?text=Sev+Bhujia',
+                        desc: 'Crispy and spicy sev bhujia made with gram flour and spices.'
+                    })"><i class="far fa-eye"></i></button>
+                    <button class="prod-action-btn"><i class="far fa-heart"></i></button>
+                    <button class="prod-action-btn"><i class="fas fa-exchange-alt"></i></button>
+                </div>
+                <div class="prod-img">
+                    <img src="https://placehold.co/150x150/transparent/png?text=Sev+Bhujia" alt="Product">
+                </div>
+                <div class="prod-cat">Snack & Munchies</div>
+                <h3 class="prod-title">Haldiram's Sev Bhujia</h3>
+                <div class="prod-rating">
+                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i>
+                    <span>(149)</span>
+                </div>
+                <div class="prod-footer">
+                    <div class="price-wrap">
+                        <span class="price-new">$18</span>
+                        <span class="price-old">$24</span>
+                    </div>
+                    <!-- HTMX Add to Cart -->
+                    <!-- hx-post: envía petición POST al servidor -->
+                    <!-- hx-swap: no reemplaza nada en el DOM, solo ejecuta la acción -->
+                    <!-- @click: llama a la función de Alpine para incrementar el contador localmente -->
+                    <button class="btn-add"
+                            hx-post="/api/cart/add"
+                            hx-values='{"id": 1, "name": "Sev Bhujia"}'
+                            hx-swap="none"
+                            @click="addToCart()">
+                        Add
+                    </button>
+                </div>
+            </div>
+
+            <!-- Product 2 -->
+            <div class="product-card">
+                <div class="prod-actions">
+                    <button class="prod-action-btn" @click="openModal({
+                        title: 'NutriChoice Digestive',
+                        price: 24,
+                        oldPrice: null,
+                        img: 'https://placehold.co/300x300/transparent/png?text=Digestive',
+                        desc: 'Healthy digestive biscuits rich in fiber.'
+                    })"><i class="far fa-eye"></i></button>
+                    <button class="prod-action-btn"><i class="far fa-heart"></i></button>
+                    <button class="prod-action-btn"><i class="fas fa-exchange-alt"></i></button>
+                </div>
+                <div class="prod-img">
+                    <img src="https://placehold.co/150x150/transparent/png?text=Digestive" alt="Product">
+                </div>
+                <div class="prod-cat">Bakery & Biscuits</div>
+                <h3 class="prod-title">NutriChoice Digestive</h3>
+                <div class="prod-rating">
+                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i>
+                    <span>(25)</span>
+                </div>
+                <div class="prod-footer">
+                    <div class="price-wrap">
+                        <span class="price-new">$24</span>
+                    </div>
+                    <button class="btn-add"
+                            hx-post="/api/cart/add"
+                            hx-values='{"id": 2, "name": "Digestive"}'
+                            hx-swap="none"
+                            @click="addToCart()">
+                        Add
+                    </button>
+                </div>
+            </div>
+
+            <!-- Product 3 -->
+            <div class="product-card">
+                <span class="badge badge-hot">Hot</span>
+                <div class="prod-actions">
+                    <button class="prod-action-btn" @click="openModal({
+                        title: 'Cadbury 5 Star',
+                        price: 32,
+                        oldPrice: 35,
+                        img: 'https://placehold.co/300x300/transparent/png?text=Chocolate',
+                        desc: 'Creamy chocolate bar with caramel and nuts.'
+                    })"><i class="far fa-eye"></i></button>
+                    <button class="prod-action-btn"><i class="far fa-heart"></i></button>
+                    <button class="prod-action-btn"><i class="fas fa-exchange-alt"></i></button>
+                </div>
+                <div class="prod-img">
+                    <img src="https://placehold.co/150x150/transparent/png?text=Chocolate" alt="Product">
+                </div>
+                <div class="prod-cat">Bakery & Biscuits</div>
+                <h3 class="prod-title">Cadbury 5 Star Chocolate</h3>
+                <div class="prod-rating">
+                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
+                    <span>(469)</span>
+                </div>
+                <div class="prod-footer">
+                    <div class="price-wrap">
+                        <span class="price-new">$32</span>
+                        <span class="price-old">$35</span>
+                    </div>
+                    <button class="btn-add"
+                            hx-post="/api/cart/add"
+                            hx-values='{"id": 3, "name": "Cadbury"}'
+                            hx-swap="none"
+                            @click="addToCart()">
+                        Add
+                    </button>
+                </div>
+            </div>
+
+            <!-- Product 4 -->
+            <div class="product-card">
+                <div class="prod-actions">
+                    <button class="prod-action-btn" @click="openModal({
+                        title: 'Onion Potato Chips',
+                        price: 3,
+                        oldPrice: 5,
+                        img: 'https://placehold.co/300x300/transparent/png?text=Chips',
+                        desc: 'Crunchy potato chips with onion flavor.'
+                    })"><i class="far fa-eye"></i></button>
+                    <button class="prod-action-btn"><i class="far fa-heart"></i></button>
+                    <button class="prod-action-btn"><i class="fas fa-exchange-alt"></i></button>
+                </div>
+                <div class="prod-img">
+                    <img src="https://placehold.co/150x150/transparent/png?text=Potato+Chips" alt="Product">
+                </div>
+                <div class="prod-cat">Snack & Munchies</div>
+                <h3 class="prod-title">Onion Flavour Potato</h3>
+                <div class="prod-rating">
+                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i><i class="far fa-star"></i>
+                    <span>(456)</span>
+                </div>
+                <div class="prod-footer">
+                    <div class="price-wrap">
+                        <span class="price-new">$3</span>
+                        <span class="price-old">$5</span>
+                    </div>
+                    <button class="btn-add"
+                            hx-post="/api/cart/add"
+                            hx-values='{"id": 4, "name": "Chips"}'
+                            hx-swap="none"
+                            @click="addToCart()">
+                        Add
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Features Section -->
+    <section class="features">
+        <div class="container">
+            <div class="features-grid">
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-truck-fast"></i></div>
+                    <div class="feature-text">
+                        <h4>10 minute grocery now</h4>
+                        <p>Get your order delivered to your doorstep at the earliest from FreshCart pickup stores near you.</p>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-tags"></i></div>
+                    <div class="feature-text">
+                        <h4>Best Prices & Offers</h4>
+                        <p>Cheaper prices than your local supermarket, great cashback offers to top it off.</p>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-box-open"></i></div>
+                    <div class="feature-text">
+                        <h4>Wide Assortment</h4>
+                        <p>Choose from 5000+ products across food, personal care, household & other categories.</p>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <div class="feature-icon"><i class="fas fa-undo"></i></div>
+                    <div class="feature-text">
+                        <h4>Easy Returns</h4>
+                        <p>Not satisfied with a product? Return it at the doorstep & get a refund within hours.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-col">
+                    <a href="#" class="footer-logo"><i class="fas fa-leaf"></i> FreshCart</a>
+                    <p style="line-height: 1.8; margin-bottom: 20px;">
+                        FreshCart is your one-stop shop for all your grocery needs. We deliver fresh produce, dairy, snacks and more right to your door.
+                    </p>
+                    <div class="social-links">
+                        <a href="#"><i class="fab fa-facebook-f"></i></a>
+                        <a href="#"><i class="fab fa-twitter"></i></a>
+                        <a href="#"><i class="fab fa-instagram"></i></a>
+                        <a href="#"><i class="fab fa-linkedin-in"></i></a>
+                    </div>
+                </div>
+                <div class="footer-col">
+                    <h5>Categories</h5>
+                    <ul>
+                        <li><a href="#">Vegetables & Fruits</a></li>
+                        <li><a href="#">Dairy & Eggs</a></li>
+                        <li><a href="#">Meat & Seafood</a></li>
+                        <li><a href="#">Snacks & Munchies</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h5>Company</h5>
+                    <ul>
+                        <li><a href="#">About Us</a></li>
+                        <li><a href="#">Careers</a></li>
+                        <li><a href="#">Our Stores</a></li>
+                        <li><a href="#">Privacy Policy</a></li>
+                    </ul>
+                </div>
+                <div class="footer-col">
+                    <h5>Help Center</h5>
+                    <ul>
+                        <li><a href="#">Customer Service</a></li>
+                        <li><a href="#">My Account</a></li>
+                        <li><a href="#">Track Order</a></li>
+                        <li><a href="#">Contact Us</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 FreshCart. All rights reserved. Designed by CodeScandy.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL DE DETALLES (Controlado por Alpine.js) -->
+    <div class="modal-overlay" :class="{ 'active': modalOpen }" @click.self="modalOpen = false">
+        <div class="modal-content">
+            <span class="close-modal" @click="modalOpen = false">&times;</span>
+
+            <div class="modal-img">
+                <img :src="currentProduct.img" alt="Detail">
+            </div>
+
+            <div class="modal-details">
+                <div class="prod-cat" x-text="currentProduct.cat || 'Category'"></div>
+                <h2 style="font-size: 24px; margin-bottom: 10px;" x-text="currentProduct.title"></h2>
+                <div class="prod-rating" style="margin-bottom: 15px;">
+                    <i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i>
+                    <span>(Reviews)</span>
+                </div>
+                <p style="color: var(--gray); margin-bottom: 20px;" x-text="currentProduct.desc"></p>
+
+                <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
+                    <span style="font-size: 28px; font-weight: 700; color: var(--dark);" x-text="'$' + currentProduct.price"></span>
+                    <span style="text-decoration: line-through; color: var(--gray);" x-show="currentProduct.oldPrice" x-text="'$' + currentProduct.oldPrice"></span>
+                </div>
+
+                <button class="btn btn-primary" style="width: 100%;"
+                        hx-post="/api/cart/add"
+                        hx-swap="none"
+                        @click="addToCart(); modalOpen = false">
+                    Add to Cart
+                </button>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>
